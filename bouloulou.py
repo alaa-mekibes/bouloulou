@@ -469,7 +469,8 @@ def tg_answer_callback(cb_id, text=""):
 
 
 def menu_text():
-    return bot_ui.menu_text(txt_raw)
+    return bot_ui.menu_text(txt_raw,
+                            lambda value: fmt(value, {"line": LINE, "bot": BOT_NAME}))
 
 
 def menu_buttons():

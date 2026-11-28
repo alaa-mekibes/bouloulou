@@ -7,12 +7,12 @@ TOP_CATEGORIES = (
 )
 
 
-def menu_text(t):
-    """Prefer the refreshed menu layout; fall back to older installs."""
-    value = t("menu.text.v2")
-    if value and value != "menu.text.v2":
-        return value
-    return t("menu.text")
+def menu_text(raw, format_template):
+    """Prefer the refreshed menu template, fill its placeholders, and fall back to older installs."""
+    value = raw("menu.text.v2")
+    if not value or value == "menu.text.v2":
+        value = raw("menu.text") or "menu.text"
+    return format_template(value)
 
 
 ACTOR_KEYS = {

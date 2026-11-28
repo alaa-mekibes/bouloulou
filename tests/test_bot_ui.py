@@ -8,15 +8,25 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class MenuTextTests(unittest.TestCase):
-    def test_menu_text_prefers_refreshed_layout(self):
-        texts = {"menu.text": "old layout", "menu.text.v2": "new layout"}
+    @staticmethod
+    def format_template(value):
+        return value.format(bot="Bouloulou", line="---")
 
-        self.assertEqual(bot_ui.menu_text(lambda key: texts.get(key)), "new layout")
+    def test_menu_text_prefers_refreshed_layout_and_fills_placeholders(self):
+        texts = {"menu.text": "old {bot}", "menu.text.v2": "new {bot} / {line}"}
+
+        self.assertEqual(
+            bot_ui.menu_text(lambda key: texts.get(key), self.format_template),
+            "new Bouloulou / ---",
+        )
 
     def test_menu_text_falls_back_to_legacy_layout(self):
-        texts = {"menu.text": "old layout"}
+        texts = {"menu.text": "old {bot}"}
 
-        self.assertEqual(bot_ui.menu_text(lambda key: texts.get(key)), "old layout")
+        self.assertEqual(
+            bot_ui.menu_text(lambda key: texts.get(key), self.format_template),
+            "old Bouloulou",
+        )
 
 
 class TopCallbackTests(unittest.TestCase):
