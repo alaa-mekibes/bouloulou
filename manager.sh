@@ -18,11 +18,13 @@ chmod +x "$BOT_DIR/restart_bot.sh" 2>/dev/null
 chmod +x "$BOT_DIR/remove_bot.sh" 2>/dev/null
 chmod +x "$BOT_DIR/command.sh" 2>/dev/null
 chmod +x "$BOT_DIR/setup_docker.sh" 2>/dev/null
+chmod +x "$BOT_DIR/update.sh" 2>/dev/null
 
 MC_DIR="/root/minecraft"
 BACKUP_DIR="/root/backups"
 CONTAINER_NAME="minecraft-server"
 BOT_SERVICE="bouloulou.service"
+VERSION_FILE="$BOT_DIR/VERSION"
 BACKUP_PLAYERS_FILE="$BOT_DIR/backup_players.json"
 
 # Pause utility to return home safely
@@ -416,6 +418,8 @@ while true; do
     echo "=================================================="
     echo " Developer : Alaa Mekibes                          "
     echo " GitHub    : https://github.com/alaa-mekibes      "
+    INSTALLED_VERSION=$(cat "$VERSION_FILE" 2>/dev/null || echo "unknown")
+    echo " Version   : $INSTALLED_VERSION"
     echo "=================================================="
     
     MC_STATUS="STOPPED"
@@ -434,6 +438,7 @@ while true; do
     echo " 4) Bouloulou Telegram Bot Manager"
     echo " 5) Setup & Installation Center"
     echo " 6) Manage In-Game Backup Admins (!backup)"
+    echo " 7) Update Bouloulou (GitHub releases)"
     echo " type 'exit' to Close Control Panel"
     echo "=================================================="
     read -p "Enter choice or command: " MAIN_CHOICE
@@ -450,6 +455,7 @@ while true; do
         4) bot_manager ;;
         5) setup_and_maintenance ;;
         6) manage_backup_players ;;
+        7) [ -f "$BOT_DIR/update.sh" ] && "$BOT_DIR/update.sh" ; pause ;;
         *) 
            echo "[-] Invalid option! Type 'exit' to quit the panel."
            sleep 1

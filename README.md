@@ -110,6 +110,7 @@ The Manager shows the current state of the server and the bot, then displays its
 | `4`    | Bouloulou Telegram Bot Manager          | Install, restart, reconfigure, or remove the Telegram bot.                                                |
 | `5`    | Setup & Installation Center          | Install/re-configure the Minecraft server and install/remove the bot.                                     |
 | `6`    | Manage In-Game Backup Admins (!backup) | Choose which players may run `!backup` in game.                                                           |
+| `7`    | Update Bouloulou (GitHub releases)     | Fetch release tags, choose a version, and update or roll back safely.                                     |
 
 The menus adapt to what is installed. For example, option `1` offers *Start* when the server is stopped and *Stop/Restart* when it is running.
 
@@ -355,7 +356,46 @@ Good to know:
 - A single string is accepted instead of a list (`"names": "botmobtrap"`).
 - Check `journalctl -u bouloulou -n 50 --no-pager` for lines starting with `[fake-players]`; they show how many rules were loaded.
 
-## 7. Project files
+## 7. Update Bouloulou
+
+Bouloulou releases use **Semantic Versioning** tags: `vMAJOR.MINOR.PATCH`.
+
+| Version  | Meaning                                      |
+|----------|----------------------------------------------|
+| `v1.0.0` | First stable release                         |
+| `v1.0.1` | Bug fix                                      |
+| `v1.1.0` | New backward-compatible feature               |
+| `v2.0.0` | Breaking change                              |
+
+The Manager shows the installed version at the top of the screen. It reads the tracked `VERSION` file, so no Git command is needed just to see the current version. Release notes live on [GitHub Releases](https://github.com/alaa-mekibes/bouloulou/releases).
+
+### Update from the Manager
+
+1. Run `bll`.
+2. Choose **7 — Update Bouloulou (GitHub releases)**.
+3. The updater fetches tags, lists available releases, and asks which tag to install. The newest tag is the default; type an older tag to roll back.
+4. It snapshots your files, shows the commit log for the change, and asks for confirmation.
+5. It checks out the tag, verifies that `VERSION` matches, restores any missing user files, reloads systemd, and restarts the bot if it is installed.
+
+**Do not rerun the curl installer to update.** Its clone mode removes and recreates `/root/bouloulou`. The installer is for the first install; updates go through menu option `7`.
+
+### What the updater preserves
+
+These files stay in `/root/bouloulou` and are ignored by Git, so tag checkouts do not overwrite them:
+
+`.telegram.env`, `texts.json`, `responses.json`, `stats.json`, `state.json`, `tg_offset`, `ambient_state.json`, `fake_players.json`, `backup_players.json`, `backup.log`.
+
+Before each change the updater copies them to `/root/bouloulou-backups/<timestamp>/`. If a file disappears after checkout, it is restored from that snapshot.
+
+### Rollback and release rules
+
+To roll back, run option `7` again and enter an older tag. Only the code changes; your config and player data are left where they are.
+
+Published tags are immutable: never reuse a tag, move it, or force-push it. Test a release before tagging it. If you edited a tracked file locally, the updater refuses to continue until you commit, stash, or revert that edit; ignored user files never cause this refusal.
+
+Updates require a Git checkout with an `origin` remote. Clone-mode installs have this. A directory copied elsewhere without `.git` cannot be updated in place.
+
+## 8. Project files
 
 | File                                                | Purpose                                                          |
 |-----------------------------------------------------|------------------------------------------------------------------|
@@ -366,12 +406,14 @@ Good to know:
 | `command.sh`                                        | Interactive in-game (RCON) console.                              |
 | `backup.sh`                                         | Backup script (snapshot, 7z volumes, Telegram upload, rotation). |
 | `setup_bot.sh`, `restart_bot.sh`, `remove_bot.sh`   | Install, restart, and remove the bot service.                    |
+| `update.sh`                                         | Safe updater/rollback by release tag.                            |
+| `VERSION`                                           | Installed version shown by the Manager.                          |
 | `bouloulou.py`, `bouloulou.service`                     | The Telegram bot and its systemd unit.                           |
 | `backup_players.json`                               | Players allowed to run `!backup` in game.                        |
 | `fake_players.json`                                  | Fake-player (bot) rules; created by the bot on first start.      |
 | `language/<code>/`                                  | Bot messages (`texts.json`, `responses.json`) for each language. |
 
-## 8. Useful paths
+## 9. Useful paths
 
 | Path                          | Purpose                                                         |
 |-------------------------------|-----------------------------------------------------------------|
@@ -384,6 +426,8 @@ Good to know:
 | `/root/minecraft`             | Minecraft Docker Compose configuration and server data          |
 | `/root/minecraft/data`        | World and server files (mounted into the container)             |
 | `/root/backups`               | Local backup archives (last 5 kept)                             |
+| `/root/bouloulou-backups/`    | User-file snapshots taken before each update                    |
+| `/root/bouloulou/VERSION`     | Installed version shown in the Manager                          |
 | `/var/log/backup.log`         | Output of the daily scheduled backup (cron)                     |
 | `/etc/systemd/system/bouloulou.service` | systemd service for the Telegram bot                    |
 
@@ -394,6 +438,8 @@ Good to know:
 - **`manager.sh` or a setup script is missing:** check that `/root/bouloulou` exists and contains the project files; if not, run the installation command again (back up any existing configuration first).
 - **Server is not reachable:** check the container/logs, ensure TCP `8080` is allowed at the VPS provider firewall and OS firewall, and connect to `YOUR_VPS_IP:8080`.
 - **Invalid RAM or version:** RAM must look like `4G` (uppercase `G`), and the version may contain only numbers and dots.
+- **Updater refuses with “Tracked files have local modifications”:** commit, stash, or revert those edits. Ignored client files such as `.telegram.env` never cause this.
+- **Updater says no Git checkout found:** this install was copied without `.git`. Reinstall once with the curl command, backing up your config first, then use menu `7` for future updates.
 - **Bot does not start:** check `systemctl status bouloulou` and `journalctl -u bouloulou -n 100 --no-pager`; verify the token/chat ID and that `texts.json` and `responses.json` exist in `/root/bouloulou`.
 - **Bot does not see game events:** confirm the Minecraft container is running and named `minecraft-server`.
 - **Telegram says “admins only” for `/backup`:** add your Telegram user ID to `TG_ADMIN_IDS` in `.telegram.env` and restart the bot.
@@ -505,6 +551,7 @@ bll
 | `4`    | Bouloulou Telegram Bot Manager           | تثبيت بوت تيليجرام أو إعادة تشغيله أو إعادة ضبطه أو إزالته.                           |
 | `5`    | Setup & Installation Center            | تثبيت السيرفر أو إعادة ضبطه، وتثبيت البوت أو إزالته.                                  |
 | `6`    | Manage In-Game Backup Admins (!backup) | تحديد اللاعبين المسموح لهم بتنفيذ `!backup` من داخل اللعبة.                           |
+| `7`    | Update Bouloulou (GitHub releases)     | جلب وسوم الإصدارات واختيار نسخة للتحديث أو الرجوع إليها بأمان.                        |
 
 تتغير القوائم بحسب ما هو مثبّت؛ فمثلًا يعرض الخيار `1` تشغيل السيرفر إذا كان متوقفًا، وإيقافه أو إعادة تشغيله إذا كان يعمل.
 
@@ -764,7 +811,46 @@ journalctl -u bouloulou -f
 - يُقبل نص واحد بدل القائمة (`"names": "botmobtrap"`).
 - راجع `journalctl -u bouloulou -n 50 --no-pager` وابحث عن الأسطر التي تبدأ بـ `[fake-players]`؛ تُظهر عدد القواعد المحمّلة.
 
-## 7. ملفات المشروع
+## 7. تحديث بولولو
+
+تستخدم إصدارات بولولو وسوم Git وفق **Semantic Versioning** بالصيغة `vMAJOR.MINOR.PATCH`.
+
+| الإصدار | متى يُستخدم                       |
+|---------|-----------------------------------|
+| `v1.0.0` | أول إصدار مستقر                  |
+| `v1.0.1` | إصلاح خطأ                        |
+| `v1.1.0` | ميزة جديدة متوافقة مع الإصدارات السابقة |
+| `v2.0.0` | تغيير كاسر للتوافق               |
+
+يعرض المدير الإصدار المثبّت أعلى الشاشة؛ يقرأه من ملف `VERSION` داخل المستودع، لذلك لا تحتاج إلى أوامر Git لمعرفة الإصدار الحالي. ملاحظات الإصدار على [GitHub Releases](https://github.com/alaa-mekibes/bouloulou/releases).
+
+### التحديث من خلال المدير
+
+1. شغّل `bll`.
+2. اختر **7 — Update Bouloulou (GitHub releases)**.
+3. يجلب المُحدِّث الوسوم ويعرض الإصدارات المتاحة ويسأل عن الوسم المطلوب. الأحدث هو الافتراضي، ويمكنك كتابة وسم أقدم للرجوع إليه.
+4. يأخذ نسخة من ملفاتك، ويعرض سجل الالتزامات بين الإصدارين، ثم يطلب تأكيدًا.
+5. ينتقل إلى الوسم، ويتحقق من تطابق `VERSION`، ويستعيد أي ملف مستخدم مفقود، ويعيد تحميل systemd ويُعيد تشغيل البوت إن كان مثبّتًا.
+
+**لا تُعد تنفيذ أمر التثبيت curl للتحديث.** وضع الاستنساخ يحذف `/root/bouloulou` ويعيد إنشاءه. المثبّت للمرة الأولى فقط، والتحديثات من الخيار `7`.
+
+### ما الذي يحفظه المُحدِّث
+
+تبقى هذه الملفات داخل `/root/bouloulou` وتكون مُتجاهَلة من Git، فلا تكتب الوسوم فوقها:
+
+`.telegram.env`، `texts.json`، `responses.json`، `stats.json`، `state.json`، `tg_offset`، `ambient_state.json`، `fake_players.json`، `backup_players.json`، `backup.log`.
+
+قبل كل تغيير ينسخها المُحدِّث إلى `/root/bouloulou-backups/<timestamp>/`. إذا اختفى ملف بعد الانتقال إلى الوسم، تُستعاد النسخة من هناك.
+
+### الرجوع وقواعد الإصدارات
+
+للرجوع إلى إصدار أقدم شغّل الخيار `7` مجددًا وأدخل وسمه. الكود وحده يتغير؛ تبقى إعداداتك وبيانات لاعبيك في مكانها.
+
+الوسوم المنشورة غير قابلة للتغيير: لا تُعد استخدام وسم، ولا تنقله، ولا تدفعه بالقوة. اختبر الإصدار قبل وسمه. إذا عدّلت ملفًا متتبعًا محليًا يرفض المُحدِّث المتابعة حتى تلتزم التعديلات أو تخزنها أو تعيدها؛ ملفات المستخدم المُتجاهَلة لا تسبب هذا الرفض.
+
+يحتاج التحديث إلى نسخة Git فيها `origin`. تثبيت الاستنساخ يوفر ذلك. أما المجلد المنسوخ بدون `.git` فلا يمكن تحديثه في مكانه.
+
+## 8. ملفات المشروع
 
 | الملف                                               | الاستخدام                                                         |
 |-----------------------------------------------------|-------------------------------------------------------------------|
@@ -775,12 +861,14 @@ journalctl -u bouloulou -f
 | `command.sh`                                        | واجهة أوامر اللعبة التفاعلية (RCON).                              |
 | `backup.sh`                                         | سكربت النسخ الاحتياطي (لقطة، أجزاء 7z، رفع تيليجرام، تدوير).      |
 | `setup_bot.sh` و`restart_bot.sh` و`remove_bot.sh`   | تثبيت خدمة البوت وإعادة تشغيلها وإزالتها.                         |
+| `update.sh`                                         | مُحدِّث آمن ورجوع حسب وسم الإصدار.                                 |
+| `VERSION`                                           | الإصدار المثبّت الذي يعرضه المدير.                                 |
 | `bouloulou.py` و`bouloulou.service`                     | بوت تيليجرام وملف خدمة systemd الخاص به.                          |
 | `backup_players.json`                               | اللاعبون المسموح لهم بتنفيذ `!backup` داخل اللعبة.                |
 | `fake_players.json`                                  | قواعد اللاعبين المزيفين (البوتات)؛ ينشئه البوت عند أول تشغيل.    |
 | `language/<code>/`                                  | رسائل البوت (`texts.json` و`responses.json`) لكل لغة.             |
 
-## 8. مسارات مهمة
+## 9. مسارات مهمة
 
 | المسار                        | الاستخدام                                       |
 |-------------------------------|-------------------------------------------------|
@@ -793,6 +881,8 @@ journalctl -u bouloulou -f
 | `/root/minecraft`             | إعداد Docker وبيانات سيرفر ماينكرافت            |
 | `/root/minecraft/data`        | العالم وملفات السيرفر (مربوطة داخل الحاوية)     |
 | `/root/backups`               | النسخ الاحتياطية المحلية (يُحتفظ بآخر 5)        |
+| `/root/bouloulou-backups/`    | نسخ من ملفات المستخدم قبل كل تحديث              |
+| `/root/bouloulou/VERSION`     | الإصدار المثبّت المعروض في المدير                 |
 | `/var/log/backup.log`         | مخرجات النسخة اليومية المجدولة (cron)           |
 | `/etc/systemd/system/bouloulou.service` | خدمة systemd الخاصة ببوت تيليجرام       |
 
@@ -803,6 +893,8 @@ journalctl -u bouloulou -f
 - **عدم العثور على `manager.sh` أو أحد السكربتات:** تأكد من وجود `/root/bouloulou` وأنه يحتوي على ملفات المشروع؛ وإن لم يكن كذلك فأعد تنفيذ أمر التثبيت (بعد أخذ نسخة احتياطية من أي إعدادات موجودة).
 - **عدم إمكانية الاتصال بالسيرفر:** افحص سجلات الحاوية، وافتح TCP 8080 في جدار الحماية لدى مزود الـ VPS وفي النظام، ثم اتصل عبر `IP-ADDRESS:8080`.
 - **رفض الإصدار أو الـ RAM:** يجب أن تكون الذاكرة بصيغة مثل `4G` (حرف `G` كبير)، ويجب أن يحتوي الإصدار على أرقام ونقاط فقط.
+- **يرفض المُحدِّث المتابعة مع رسالة «Tracked files have local modifications»:** التزم التعديلات أو خزّنها أو أعدها. ملفات المستخدم المتجاهَلة مثل `.telegram.env` لا تسبب هذا الرفض.
+- **يقول المُحدِّث إنه لا يوجد نسخة Git:** هذا التثبيت نُسخ بدون `.git`. أعد التثبيت مرة واحدة بأمر curl بعد أخذ نسخة من إعداداتك، ثم استخدم الخيار `7` للتحديثات اللاحقة.
 - **عدم تشغيل البوت:** راجع `systemctl status bouloulou` و`journalctl -u bouloulou -n 100 --no-pager` وتحقق من رمز البوت وChat ID ومن وجود `texts.json` و`responses.json` داخل `/root/bouloulou`.
 - **عدم تفاعل البوت مع أحداث اللعبة:** تأكد من تشغيل حاوية ماينكرافت وأن اسمها `minecraft-server`.
 - **تيليجرام يقول إن `/backup` للمشرفين فقط:** أضف معرّف حسابك في تيليجرام إلى `TG_ADMIN_IDS` داخل `.telegram.env` ثم أعد تشغيل البوت.

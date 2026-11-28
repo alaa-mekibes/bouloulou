@@ -1,0 +1,11 @@
+# Client-owned runtime files (never commit secrets or local state)
+/.telegram.env
+/texts.json
+/responses.json
+/stats.json
+/state.json
+/tg_offset
+/ambient_state.json
+/fake_players.json
+/backup_players.json
+/backup.log
