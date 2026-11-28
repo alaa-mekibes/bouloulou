@@ -8,7 +8,7 @@ fi
 
 TARGET_DIR="/root/bouloulou"
 REPO_URL="https://github.com/alaa-mekibes/bouloulou.git"
-RELEASE_TAG="v1.1.0"
+RELEASE_TAG="v1.1.1"
 
 echo "Installing Bouloulou $RELEASE_TAG to $TARGET_DIR..."
 

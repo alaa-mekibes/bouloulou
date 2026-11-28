@@ -23,7 +23,7 @@ if ! git remote get-url origin >/dev/null 2>&1; then
   exit 1
 fi
 
-DIRTY=$(git status --porcelain --untracked-files=no)
+DIRTY=$(git -c core.fileMode=false status --porcelain --untracked-files=no)
 if [ -n "$DIRTY" ]; then
   echo "[-] Tracked files have local modifications. Update refused:"
   echo "$DIRTY"
