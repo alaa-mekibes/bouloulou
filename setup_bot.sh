@@ -9,7 +9,7 @@ fi
 echo "[+] Starting Telegram Bot setup..."
 
 # 1. Dynamic Language Selection from 'language' directory
-LANG_BASE_DIR="/root/shammat/language"
+LANG_BASE_DIR="/root/bouloulou/language"
 
 if [ ! -d "$LANG_BASE_DIR" ]; then
     echo "[-] Error: Directory '$LANG_BASE_DIR' does not exist!"
@@ -18,7 +18,7 @@ if [ ! -d "$LANG_BASE_DIR" ]; then
 fi
 
 echo "=================================================="
-echo "           Shammat Bot Language Selection         "
+echo "           Bouloulou Bot Language Selection         "
 echo "=================================================="
 
 # Read available language folders dynamically
@@ -55,7 +55,7 @@ if [ ! -f "$SOURCE_LANG_DIR/responses.json" ] || [ ! -f "$SOURCE_LANG_DIR/texts.
 fi
 
 # 3. Setup project directory and clean old language files
-PROJECT_DIR="/root/shammat"
+PROJECT_DIR="/root/bouloulou"
 mkdir -p "$PROJECT_DIR"
 
 echo "[+] Cleaning old configuration files from $PROJECT_DIR..."
@@ -82,9 +82,9 @@ EOF
 echo "[✓] Bot configuration saved successfully!"
 
 # 5. Setup Systemd Service using your exact template configuration
-BOT_SERVICE_PATH="/etc/systemd/system/shammat.service"
+BOT_SERVICE_PATH="/etc/systemd/system/bouloulou.service"
 
-echo "[+] Configuring systemd service (shammat.service)..."
+echo "[+] Configuring systemd service (bouloulou.service)..."
 
 cat <<EOF > "$BOT_SERVICE_PATH"
 [Unit]
@@ -93,7 +93,7 @@ After=network-online.target docker.service
 Wants=network-online.target
 
 [Service]
-ExecStart=/usr/bin/python3 -u $PROJECT_DIR/shammat.py
+ExecStart=/usr/bin/python3 -u $PROJECT_DIR/bouloulou.py
 Restart=always
 RestartSec=1
 KillMode=process
@@ -104,19 +104,19 @@ EOF
 
 # Reload systemd and restart the service
 systemctl daemon-reload
-systemctl enable shammat.service
-systemctl restart shammat.service
+systemctl enable bouloulou.service
+systemctl restart bouloulou.service
 
 echo "=================================================="
-echo "[✓] Shammat Bot ($SELECTED_LANG) installed and started successfully!"
-echo "[i] Service name: shammat.service"
+echo "[✓] Bouloulou Bot ($SELECTED_LANG) installed and started successfully!"
+echo "[i] Service name: bouloulou.service"
 echo "[i] Working directory: $PROJECT_DIR"
 echo "=================================================="
 
 # 6. Schedule Daily Backup at 07:00 AM
 echo "[+] Configuring daily backup cron job..."
 
-BACKUP_SCRIPT="/root/shammat/backup.sh"
+BACKUP_SCRIPT="/root/bouloulou/backup.sh"
 CRON_JOB="0 7 * * * /bin/bash $BACKUP_SCRIPT >> /var/log/backup.log 2>&1"
 
 if [ ! -f "$BACKUP_SCRIPT" ]; then

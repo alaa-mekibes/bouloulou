@@ -6,7 +6,7 @@ if [ "$EUID" -ne 0 ]; then
   exit 1
 fi
 
-# Force working directory to where manager.sh is located (/root/shammat)
+# Force working directory to where manager.sh is located (/root/bouloulou)
 cd "$(dirname "$0")"
 BOT_DIR="$PWD"
 
@@ -22,7 +22,7 @@ chmod +x "$BOT_DIR/setup_docker.sh" 2>/dev/null
 MC_DIR="/root/minecraft"
 BACKUP_DIR="/root/backups"
 CONTAINER_NAME="minecraft-server"
-BOT_SERVICE="shammat.service"
+BOT_SERVICE="bouloulou.service"
 BACKUP_PLAYERS_FILE="$BOT_DIR/backup_players.json"
 
 # Pause utility to return home safely
@@ -312,7 +312,7 @@ bot_manager() {
     while true; do
         clear
         echo "=================================================="
-        echo "               Shammat Bot Management             "
+        echo "               Bouloulou Bot Management             "
         echo "=================================================="
 
         if check_bot_installed; then
@@ -365,9 +365,9 @@ setup_and_maintenance() {
         fi
 
         if check_bot_installed; then
-            echo " - Shammat Bot: INSTALLED"
+            echo " - Bouloulou Bot: INSTALLED"
         else
-            echo " - Shammat Bot: NOT INSTALLED"
+            echo " - Bouloulou Bot: NOT INSTALLED"
         fi
         echo "--------------------------------------------------"
 
@@ -378,9 +378,9 @@ setup_and_maintenance() {
         fi
 
         if ! check_bot_installed; then
-            echo "2) Install Shammat Bot Service (setup_bot.sh)"
+            echo "2) Install Bouloulou Bot Service (setup_bot.sh)"
         else
-            echo "2) Remove Shammat Bot Service (remove_bot.sh)"
+            echo "2) Remove Bouloulou Bot Service (remove_bot.sh)"
         fi
         echo "3) Back to Main Menu"
         echo "--------------------------------------------------"
@@ -412,10 +412,10 @@ setup_and_maintenance() {
 while true; do
     clear
     echo "=================================================="
-    echo "       SHAMMAT SYSTEM CONTROL CENTER (MANAGER)    "
+    echo "       BOULOULOU SYSTEM CONTROL CENTER (MANAGER)    "
     echo "=================================================="
-    echo " Developer : Wissam Al-Kahwaji                    "
-    echo " GitHub    : https://github.com/wissam-al-kahwaji "
+    echo " Developer : Alaa Mekibes                          "
+    echo " GitHub    : https://github.com/alaa-mekibes      "
     echo "=================================================="
     
     MC_STATUS="STOPPED"
@@ -431,7 +431,7 @@ while true; do
     echo " 1) Server Status & Power Control"
     echo " 2) Interactive In-Game Console (rcon)"
     echo " 3) Backup Manager & Server Restore"
-    echo " 4) Shammat Telegram Bot Manager"
+    echo " 4) Bouloulou Telegram Bot Manager"
     echo " 5) Setup & Installation Center"
     echo " 6) Manage In-Game Backup Admins (!backup)"
     echo " type 'exit' to Close Control Panel"

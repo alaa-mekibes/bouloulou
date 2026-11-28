@@ -1,27 +1,27 @@
-# Shammat | شمات
+# Bouloulou — Your Minecraft server, your rules
 
 **One manager. One VPS. A Docker-powered Minecraft server and an optional Telegram companion bot.**
 
-Shammat is a small server-management project designed to make setting up and managing a Minecraft server less intimidating. Instead of remembering a long list of commands, connect to your VPS, run a single installation command, then type `shammat` to open the interactive **Manager** and choose what you want to do.
+Bouloulou is a small server-management project designed to make setting up and managing a Minecraft server less intimidating. Instead of remembering a long list of commands, connect to your VPS, run a single installation command, then type `bll` to open the interactive **Manager** and choose what you want to do.
 
-**Languages:** [English](#english) · [العربية](#العربية)
+> Forked from [wissam-al-kahwaji/shammat](https://github.com/wissam-al-kahwaji/shammat).
+
+**العربية:** [اقرأ بالعربية](#العربية)
 
 - Install and manage a Minecraft server from a menu.
 - Choose a Minecraft version and server type: Fabric, Forge, NeoForge, Paper, or Vanilla.
 - Start, stop, restart, and inspect server logs, or send commands from an interactive console.
 - Create, schedule (daily), and restore server backups, with automatic upload to Telegram.
-- Optionally install the Shammat Telegram bot: death reactions, roasts, player stats, and a two-way chat bridge.
+- Optionally install the Bouloulou Telegram bot: death reactions, roasts, player stats, and a two-way chat bridge.
 - Arabic and English bot messages, with support for adding more languages.
 
-> **Important:** Shammat's Manager is a shell script intended for an Ubuntu-based Linux VPS and requires root privileges. It installs/configures software and writes files under `/root`. Review scripts before running them on a production server, and take backups before restoring or reconfiguring a server.
+> **Important:** Bouloulou's Manager is a shell script intended for an Ubuntu-based Linux VPS and requires root privileges. It installs/configures software and writes files under `/root`. Review scripts before running them on a production server, and take backups before restoring or reconfiguring a server.
 
-* * *
+---
 
-# English
+## Why is it called “Bouloulou”?
 
-## Why is it called “Shammat”?
-
-**Shammat** (شمات) takes its name from the Arabic word **الشماتة** — gloating or teasing someone after a mishap. The project's original idea was a Minecraft companion that reacts when players die, with playful, sarcastic messages. The project also includes a Manager that helps you set up and control the Minecraft server itself.
+In Algeria and across the Maghreb, **Bouloulou** (also spelled *bu-lu-lu* or *el Bouloulou*) is a bogeyman-like folklore figure used to scare children into behaving, going to sleep, or staying quiet during naps. A friend suggested the name, and it stuck.
 
 ## 1. What is the Manager?
 
@@ -33,10 +33,10 @@ It can help you:
 - Start, stop, restart, and view server logs.
 - Open an interactive console to send Minecraft commands (through RCON).
 - Create backups and restore a previous backup.
-- Install, restart, reconfigure, or remove the Shammat Telegram bot.
+- Install, restart, reconfigure, or remove the Bouloulou Telegram bot.
 - Manage the Minecraft usernames allowed to request an in-game backup.
 
-You do not need to run each management script manually: just type `shammat` and use its menu.
+You do not need to run each management script manually: just type `bll` and use its menu.
 
 ## 2. Before you start
 
@@ -48,7 +48,7 @@ You need:
 - Access to your VPS provider's firewall/security-group settings so you can allow the Minecraft port.
 - `curl`, `git`, and `python3`. The installer is downloaded with `curl` and fetches the project with `git`; it does not install either of them for you. The Manager and the Telegram bot both run on Python 3, so install it too. If any of them is missing, install them first:
 
-```
+```bash
 sudo apt update
 sudo apt install -y curl git python3
 python3 --version
@@ -62,43 +62,43 @@ Both the installer and the Manager require root privileges. You do not have to s
 
 If `sudo` says you are not allowed to use it, you cannot grant yourself root access with a command. Sign in using the VPS provider's root account/console, or ask the server administrator to grant the required access. Do not share your root password or SSH private key.
 
-## 3. Install Shammat with one command
+## 3. Install Bouloulou with one command
 
 Run this single command on your VPS:
 
-```
-sudo curl -sSL https://raw.githubusercontent.com/wissam-al-kahwaji/shammat/main/install.sh | sudo bash
+```bash
+sudo curl -sSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh | sudo bash
 ```
 
 The installer will:
 
-1. Create `/root/shammat` and download the official Shammat repository (`https://github.com/wissam-al-kahwaji/shammat`) into it.
+1. Create `/root/bouloulou` and download the official Bouloulou repository (`https://github.com/alaa-mekibes/bouloulou`) into it.
 2. Make `manager.sh` executable.
-3. Create a global `shammat` command at `/usr/local/bin/shammat`, so you can launch the Manager from any directory.
+3. Create a global `bll` command at `/usr/local/bin/bll`, so you can launch the Manager from any directory.
 
 When it finishes it prints `Installation completed successfully!`. To confirm the command exists:
 
+```bash
+command -v bll
 ```
-command -v shammat
-```
 
-It should print `/usr/local/bin/shammat`.
+It should print `/usr/local/bin/bll`.
 
-**The install location still matters.** Shammat's scripts expect the project at `/root/shammat`. You do not need to `cd` there yourself: the `shammat` command does that for you before starting the Manager.
+**The install location still matters.** Bouloulou's scripts expect the project at `/root/bouloulou`. You do not need to `cd` there yourself: the `bll` command does that for you before starting the Manager.
 
-> **Review before you run:** this command downloads a script from the internet and runs it as root. To read it first, open `https://raw.githubusercontent.com/wissam-al-kahwaji/shammat/main/install.sh` in your browser or run `curl -sSL https://raw.githubusercontent.com/wissam-al-kahwaji/shammat/main/install.sh`.
+> **Review before you run:** this command downloads a script from the internet and runs it as root. To read it first, open `https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh` in your browser or run `curl -sSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh`.
 
-> **Already installed?** The installer removes the existing files inside `/root/shammat` before downloading a fresh copy. If that folder contains configuration, bot credentials, statistics, or backups, inspect it and back it up before running the command again.
+> **Already installed?** The installer removes the existing files inside `/root/bouloulou` before downloading a fresh copy. If that folder contains configuration, bot credentials, statistics, or backups, inspect it and back it up before running the command again.
 
 ## 4. Start the Manager
 
 Once installation is complete, simply type:
 
 ```
-shammat
+bll
 ```
 
-If you are not logged in as root, use `sudo shammat`. You can run it from any directory; it is equivalent to running `cd /root/shammat && ./manager.sh`.
+If you are not logged in as root, use `sudo bll`. You can run it from any directory; it is equivalent to running `cd /root/bouloulou && ./manager.sh`.
 
 The Manager shows the current state of the server and the bot, then displays its main menu. Type the number for the action you want. Type `exit` at the main menu to close the Manager.
 
@@ -107,7 +107,7 @@ The Manager shows the current state of the server and the bot, then displays its
 | `1`    | Server Status & Power Control         | Start, stop, or restart the server and view logs. Offers installation if the server is not installed yet. |
 | `2`    | Interactive In-Game Console (rcon)    | Send Minecraft commands to the running server. Type `exit` or `quit` to leave.                            |
 | `3`    | Backup Manager & Server Restore       | Take a manual backup or restore a previous one.                                                           |
-| `4`    | Shammat Telegram Bot Manager          | Install, restart, reconfigure, or remove the Telegram bot.                                                |
+| `4`    | Bouloulou Telegram Bot Manager          | Install, restart, reconfigure, or remove the Telegram bot.                                                |
 | `5`    | Setup & Installation Center          | Install/re-configure the Minecraft server and install/remove the bot.                                     |
 | `6`    | Manage In-Game Backup Admins (!backup) | Choose which players may run `!backup` in game.                                                           |
 
@@ -119,7 +119,7 @@ From the Manager:
 
 1. Choose **5 — Setup & Installation Center**.
 2. Choose **1 — Install Minecraft Server**. (If the server is already installed, this option re-configures and **overwrites** it.)
-3. Shammat first runs `setup_docker.sh` to install Docker, then asks you the following questions:
+3. Bouloulou first runs `setup_docker.sh` to install Docker, then asks you the following questions:
    1. **Minecraft version** — required, for example `1.21` or `1.20.1`. Only numbers and dots are accepted.
    2. **Server type** (press Enter for the default, Vanilla):
       - **Vanilla** — the standard server without a mod/plugin platform.
@@ -132,13 +132,13 @@ From the Manager:
    5. **World name** (default: `world`) and an optional **world seed** (leave empty for a random seed).
    6. **RAM allocation** — required; a number followed by an **uppercase** `G`, for example `2G`, `4G`, `8G`.
    7. **Max players** (default: `20`).
-4. Let the setup finish. Shammat creates the Docker Compose configuration under `/root/minecraft` and starts the server container.
+4. Let the setup finish. Bouloulou creates the Docker Compose configuration under `/root/minecraft` and starts the server container.
 
 The server port is fixed at **8080**. If `ufw` is installed, the setup script opens `8080/tcp` in it automatically. You must still allow TCP port `8080` in your VPS provider's firewall/security group. Players connect using `YOUR_VPS_IP:8080`. Do not assume the default Minecraft port `25565` is configured.
 
 ### Docker image and service architecture
 
-Shammat does not build a custom Minecraft server image. The setup script generates a Docker Compose configuration that runs the upstream [`itzg/minecraft-server`](https://github.com/itzg/docker-minecraft-server) image.
+Bouloulou does not build a custom Minecraft server image. The setup script generates a Docker Compose configuration that runs the upstream [`itzg/minecraft-server`](https://github.com/itzg/docker-minecraft-server) image.
 
 The generated configuration sets the selected Minecraft version and server type, the memory, MOTD, world name, seed, online-mode, and max players, maps the game port, and mounts the server data directory. The container is named `minecraft-server`, which is also the name used by the Telegram bot integration.
 
@@ -162,10 +162,10 @@ flowchart TD
     B --> C["Docker Compose configuration"]
     C --> D["Minecraft server container"]
     D --> E["Persistent server data"]
-    D -- "docker logs" --> G["Shammat Telegram bot: Python"]
+    D -- "docker logs" --> G["Bouloulou Telegram bot: Python"]
     G -- "rcon-cli via docker exec" --> D
     G <--> H["Telegram Bot API"]
-    I["systemd: shammat.service"] --> G
+    I["systemd: bouloulou.service"] --> G
     J["cron: daily 07:00"] --> K["backup.sh"]
     G -- "!backup / /backup" --> K
     K --> D
@@ -182,12 +182,12 @@ The Manager configures and controls the Minecraft server and the optional Telegr
 | Minecraft runtime       | `itzg/minecraft-server` Docker image | Runs the selected Minecraft server distribution            |
 | Container orchestration | Docker Engine and Docker Compose     | Creates and manages the Minecraft container                |
 | Telegram companion      | Python 3 (standard library only)     | Processes game events and Telegram commands                |
-| Bot process management  | systemd                              | Starts and supervises `shammat.service`                    |
+| Bot process management  | systemd                              | Starts and supervises `bouloulou.service`                    |
 | Scheduled backups       | cron + `7z` (p7zip)                  | Daily backup at 07:00, split into Telegram-sized archives  |
 | Game data               | Host directory mounted at `/data`    | Persists the world and server files outside the container  |
 | Messaging integration   | Telegram Bot API                     | Delivers notifications and receives bot commands           |
 
-The Minecraft image is maintained by the upstream `itzg/docker-minecraft-server` project and is an external dependency of Shammat. Shammat provides the management scripts and configuration that connect these components; it does not claim to develop or maintain the Minecraft server software itself.
+The Minecraft image is maintained by the upstream `itzg/docker-minecraft-server` project and is an external dependency of Bouloulou. Bouloulou provides the management scripts and configuration that connect these components; it does not claim to develop or maintain the Minecraft server software itself.
 
 ### Server controls
 
@@ -200,7 +200,7 @@ Choose **2 — Interactive In-Game Console** from the main menu to send Minecraf
 
 ### Backups and restore
 
-Shammat's backup script (`backup.sh`) works like this:
+Bouloulou's backup script (`backup.sh`) works like this:
 
 1. It sends a Telegram notice (**scheduled** mode waits **15 minutes** after warning; **emergency** mode, started with `--now`, skips the warning and starts immediately).
 2. It stops the Minecraft container (allowing up to 120 seconds for the world to save), copies a snapshot of `/root/minecraft`, and **starts the server again right away**. Only this short window counts as server downtime.
@@ -217,17 +217,17 @@ Ways to run a backup:
 | **`!backup` in game** (see below)               | Emergency, after a 60-second in-game countdown |
 | **`/backup` in Telegram** (admins only)         | Emergency, after the same countdown |
 
-**Requirements:** backups use `7z` (`apt install -y p7zip-full`) and read the Telegram credentials from `/root/shammat/.telegram.env`, so **install and configure the Telegram bot first**. Make sure the disk has room for the server folder, a temporary snapshot, and the compressed copies.
+**Requirements:** backups use `7z` (`apt install -y p7zip-full`) and read the Telegram credentials from `/root/bouloulou/.telegram.env`, so **install and configure the Telegram bot first**. Make sure the disk has room for the server folder, a temporary snapshot, and the compressed copies.
 
 **Restoring:** choose **3 — Backup Manager & Server Restore → 2**, pick a backup, and confirm. The Manager stops the server, **deletes `/root/minecraft`**, extracts the selected archive, and starts the server again. Restoring overwrites the current server data, so confirm you selected the correct backup and keep a separate copy of anything important.
 
-## 6. Install the Shammat Telegram bot (optional)
+## 6. Install the Bouloulou Telegram bot (optional)
 
 The bot is optional. You can run and manage the Minecraft server without installing it. (Backups, however, need the bot's Telegram credentials.)
 
 ### What does the bot do?
 
-Shammat follows the Minecraft server log and reacts to game events. Depending on the event and selected language, it can:
+Bouloulou follows the Minecraft server log and reacts to game events. Depending on the event and selected language, it can:
 
 - Send playful gloating messages when players die. Deaths are classified (void, lava, drowning, explosion, fire, starvation, falling, PvP, mobs, or generic) so each type gets suitable reactions, and each player's death count is tracked.
 - React to players joining or leaving, to advancements, and when the server becomes ready or empties.
@@ -242,17 +242,17 @@ Shammat follows the Minecraft server log and reacts to game events. Depending on
 ### Prepare Telegram
 
 1. Create a Telegram bot using Telegram's official **@BotFather** and copy its bot token.
-2. Determine the Telegram chat ID where Shammat should send messages. Add the bot to the intended chat if necessary and ensure it has permission to send messages.
+2. Determine the Telegram chat ID where Bouloulou should send messages. Add the bot to the intended chat if necessary and ensure it has permission to send messages.
 3. Keep the token private. Anyone who obtains it may be able to control your bot.
 
 ### Install from the Manager
 
-1. Run `shammat`.
-2. Choose **4 — Shammat Telegram Bot Manager**, or **5 — Setup & Installation Center**.
+1. Run `bll`.
+2. Choose **4 — Bouloulou Telegram Bot Manager**, or **5 — Setup & Installation Center**.
 3. Choose the option to install/configure the bot.
-4. Pick the language from the numbered list. The list is built from the folders inside `language/` (currently `ar` for Arabic and `en` for English). The selected `responses.json` and `texts.json` are copied into `/root/shammat`, replacing the previous ones.
+4. Pick the language from the numbered list. The list is built from the folders inside `language/` (currently `ar` for Arabic and `en` for English). The selected `responses.json` and `texts.json` are copied into `/root/bouloulou`, replacing the previous ones.
 5. Enter the Telegram **bot token** and **chat ID** when requested.
-6. The setup script saves the credentials to `.telegram.env`, installs and starts the `shammat.service` systemd service, and adds the **daily 07:00 backup** to root's crontab.
+6. The setup script saves the credentials to `.telegram.env`, installs and starts the `bouloulou.service` systemd service, and adds the **daily 07:00 backup** to root's crontab.
 
 The bot expects the Minecraft container to be named `minecraft-server` and the server data at `/root/minecraft/data`, matching the included server setup.
 
@@ -271,22 +271,22 @@ Without `TG_ADMIN_IDS`, nobody can run `/backup` or `/cancel` from a regular cha
 
 ### Bot controls and logs
 
-Use **4 — Shammat Telegram Bot Manager** in the Manager to restart, reconfigure (this re-runs the setup, including language selection), or remove the bot service.
+Use **4 — Bouloulou Telegram Bot Manager** in the Manager to restart, reconfigure (this re-runs the setup, including language selection), or remove the bot service.
 
 To inspect its service status and logs directly:
 
 ```
-systemctl status shammat --no-pager
-journalctl -u shammat -n 100 --no-pager
+systemctl status bouloulou --no-pager
+journalctl -u bouloulou -n 100 --no-pager
 ```
 
 To follow logs live:
 
 ```
-journalctl -u shammat -f
+journalctl -u bouloulou -f
 ```
 
-The bot configuration is stored in `/root/shammat/.telegram.env`. Do not publish or share this file; it contains credentials.
+The bot configuration is stored in `/root/bouloulou/.telegram.env`. Do not publish or share this file; it contains credentials.
 
 ### Telegram commands
 
@@ -320,15 +320,15 @@ Type these in the Minecraft chat:
 
 ### Customizing messages and adding a language
 
-All bot texts live in `texts.json`, and all reaction lines (death, join, roast, ambient, and so on) live in `responses.json`; both are copied from the language you selected. Edit them in `/root/shammat` to change wording. `texts.json` is reloaded when it changes, so most edits do not need a restart. Re-running the bot setup replaces both files with the language's defaults, so keep a copy of your changes.
+All bot texts live in `texts.json`, and all reaction lines (death, join, roast, ambient, and so on) live in `responses.json`; both are copied from the language you selected. Edit them in `/root/bouloulou` to change wording. `texts.json` is reloaded when it changes, so most edits do not need a restart. Re-running the bot setup replaces both files with the language's defaults, so keep a copy of your changes.
 
 To add a new language, create `language/<code>/` containing its own `responses.json` and `texts.json` (use `en` as a template). It will appear in the language list the next time you run the bot setup.
 
 ### Fake players (bots)
 
-Many servers keep fake players (bots) in the world, for example at a mob farm or a chunk loader. You can tell Shammat to ignore them: a name that matches a rule is **not treated as a player**, so the bot does not react to it, does not count it, and does not keep data about it.
+Many servers keep fake players (bots) in the world, for example at a mob farm or a chunk loader. You can tell Bouloulou to ignore them: a name that matches a rule is **not treated as a player**, so the bot does not react to it, does not count it, and does not keep data about it.
 
-The rules live in `/root/shammat/fake_players.json`. The bot creates this file on first start with empty lists, so **nothing is treated as fake until you add rules.** Example:
+The rules live in `/root/bouloulou/fake_players.json`. The bot creates this file on first start with empty lists, so **nothing is treated as fake until you add rules.** Example:
 
 ```
 {
@@ -353,20 +353,20 @@ Good to know:
 - **No restart needed.** The bot re-reads the file within about 5 seconds of an edit.
 - **A mistake will not break the bot.** If the file is not valid JSON, the previous rules stay active. An invalid regular expression is skipped and reported in the logs.
 - A single string is accepted instead of a list (`"names": "botmobtrap"`).
-- Check `journalctl -u shammat -n 50 --no-pager` for lines starting with `[fake-players]`; they show how many rules were loaded.
+- Check `journalctl -u bouloulou -n 50 --no-pager` for lines starting with `[fake-players]`; they show how many rules were loaded.
 
 ## 7. Project files
 
 | File                                                | Purpose                                                          |
 |-----------------------------------------------------|------------------------------------------------------------------|
-| `install.sh`                                        | One-command installer; creates the `shammat` command.           |
+| `install.sh`                                        | One-command installer; creates the `bll` command.           |
 | `manager.sh`                                        | The interactive Manager (control panel).                         |
 | `setup_docker.sh`                                   | Installs Docker (Ubuntu APT repository).                         |
 | `setup_server.sh`                                   | Asks the setup questions and creates/starts the server.          |
 | `command.sh`                                        | Interactive in-game (RCON) console.                              |
 | `backup.sh`                                         | Backup script (snapshot, 7z volumes, Telegram upload, rotation). |
 | `setup_bot.sh`, `restart_bot.sh`, `remove_bot.sh`   | Install, restart, and remove the bot service.                    |
-| `shammat.py`, `shammat.service`                     | The Telegram bot and its systemd unit.                           |
+| `bouloulou.py`, `bouloulou.service`                     | The Telegram bot and its systemd unit.                           |
 | `backup_players.json`                               | Players allowed to run `!backup` in game.                        |
 | `fake_players.json`                                  | Fake-player (bot) rules; created by the bot on first start.      |
 | `language/<code>/`                                  | Bot messages (`texts.json`, `responses.json`) for each language. |
@@ -375,26 +375,26 @@ Good to know:
 
 | Path                          | Purpose                                                         |
 |-------------------------------|-----------------------------------------------------------------|
-| `/root/shammat`               | Shammat source, scripts, language files, and bot configuration  |
-| `/root/shammat/.telegram.env` | Telegram credentials — keep private                             |
-| `/root/shammat/texts.json`, `responses.json` | Active bot messages for the selected language    |
-| `/root/shammat/stats.json`, `state.json`     | Death statistics and the bot's saved state       |
-| `/root/shammat/backup_players.json`          | Players allowed to run `!backup`                 |
-| `/root/shammat/fake_players.json`            | Rules that mark players as fake (bots) to ignore  |
+| `/root/bouloulou`               | Bouloulou source, scripts, language files, and bot configuration  |
+| `/root/bouloulou/.telegram.env` | Telegram credentials — keep private                             |
+| `/root/bouloulou/texts.json`, `responses.json` | Active bot messages for the selected language    |
+| `/root/bouloulou/stats.json`, `state.json`     | Death statistics and the bot's saved state       |
+| `/root/bouloulou/backup_players.json`          | Players allowed to run `!backup`                 |
+| `/root/bouloulou/fake_players.json`            | Rules that mark players as fake (bots) to ignore  |
 | `/root/minecraft`             | Minecraft Docker Compose configuration and server data          |
 | `/root/minecraft/data`        | World and server files (mounted into the container)             |
 | `/root/backups`               | Local backup archives (last 5 kept)                             |
 | `/var/log/backup.log`         | Output of the daily scheduled backup (cron)                     |
-| `/etc/systemd/system/shammat.service` | systemd service for the Telegram bot                    |
+| `/etc/systemd/system/bouloulou.service` | systemd service for the Telegram bot                    |
 
 ## Troubleshooting
 
-- **`Please run this script with root privileges`:** run the command with `sudo` (for example `sudo shammat`).
-- **`shammat: command not found`:** the installer did not finish. Run the installation command again and read its output for errors (a missing `git` or `curl` is the most common cause).
-- **`manager.sh` or a setup script is missing:** check that `/root/shammat` exists and contains the project files; if not, run the installation command again (back up any existing configuration first).
+- **`Please run this script with root privileges`:** run the command with `sudo` (for example `sudo bll`).
+- **`bll: command not found`:** the installer did not finish. Run the installation command again and read its output for errors (a missing `git` or `curl` is the most common cause).
+- **`manager.sh` or a setup script is missing:** check that `/root/bouloulou` exists and contains the project files; if not, run the installation command again (back up any existing configuration first).
 - **Server is not reachable:** check the container/logs, ensure TCP `8080` is allowed at the VPS provider firewall and OS firewall, and connect to `YOUR_VPS_IP:8080`.
 - **Invalid RAM or version:** RAM must look like `4G` (uppercase `G`), and the version may contain only numbers and dots.
-- **Bot does not start:** check `systemctl status shammat` and `journalctl -u shammat -n 100 --no-pager`; verify the token/chat ID and that `texts.json` and `responses.json` exist in `/root/shammat`.
+- **Bot does not start:** check `systemctl status bouloulou` and `journalctl -u bouloulou -n 100 --no-pager`; verify the token/chat ID and that `texts.json` and `responses.json` exist in `/root/bouloulou`.
 - **Bot does not see game events:** confirm the Minecraft container is running and named `minecraft-server`.
 - **Telegram says “admins only” for `/backup`:** add your Telegram user ID to `TG_ADMIN_IDS` in `.telegram.env` and restart the bot.
 - **Backup fails immediately:** make sure `7z` is installed (`apt install -y p7zip-full`), the bot has been configured (`.telegram.env` exists), and there is enough free disk space.
@@ -410,15 +410,15 @@ Good to know:
 
 ## License
 
-Shammat is licensed under the **MIT License**. You may use, copy, modify, merge, publish, distribute, sublicense, and sell copies of the software, subject to the license conditions. The MIT License does not prohibit selling Shammat or offering it as a paid service. See [`LICENSE`](LICENSE).
+Bouloulou is licensed under the **MIT License**. You may use, copy, modify, merge, publish, distribute, sublicense, and sell copies of the software, subject to the license conditions. The MIT License does not prohibit selling Bouloulou or offering it as a paid service. See [`LICENSE`](LICENSE).
 
 * * *
 
 # العربية
 
-## لماذا سُمّي المشروع «شمات»؟
+## لماذا سُمّي المشروع «بولولو»؟
 
-اسم **شمات** مشتق من كلمة **الشماتة**؛ فالفكرة الأصلية كانت أن يتفاعل النظام مع موت اللاعبين في ماينكرافت برسائل ساخرة أو شماتية مرحة. ومع ذلك، فالمشروع ليس مجرد بوت؛ بل يتضمن أيضًا **Manager** لتثبيت سيرفر ماينكرافت وإدارته من قائمة واحدة، مع إمكانية إضافة البوت لاحقًا.
+**بولولو** (أو بو-لو-لو / البولولو) شخصية خرافية شبيهة بالبعبع في الجزائر والمغرب، يستعملها الأهالي لإخافة الأطفال حتى يناموا أو يهدؤوا أو يكفّوا عن الشغب. اقترح أحد الأصدقاء الاسم، فاعتمدناه.
 
 ## 1. ما هو الـ Manager؟
 
@@ -430,10 +430,10 @@ Shammat is licensed under the **MIT License**. You may use, copy, modify, merge,
 - تشغيل السيرفر وإيقافه وإعادة تشغيله ومراجعة السجلات.
 - إرسال أوامر ماينكرافت من واجهة الطرفية (عبر RCON).
 - إنشاء نسخ احتياطية واستعادة نسخة سابقة.
-- تثبيت بوت شمات على تيليجرام وإعادة تشغيله أو إعادة ضبطه أو إزالة خدمته.
+- تثبيت بوت بولولو على تيليجرام وإعادة تشغيله أو إعادة ضبطه أو إزالة خدمته.
 - إدارة أسماء اللاعبين المسموح لهم بطلب نسخة احتياطية من داخل اللعبة.
 
-كل ما تحتاجه هو تنفيذ أمر تثبيت واحد، ثم كتابة `shammat` لتشغيل القائمة واتباعها.
+كل ما تحتاجه هو تنفيذ أمر تثبيت واحد، ثم كتابة `bll` لتشغيل القائمة واتباعها.
 
 ## 2. ما الذي تحتاجه قبل البدء؟
 
@@ -457,43 +457,43 @@ python3 --version
 
 إذا ظهرت رسالة تفيد بأن حسابك غير مخوّل لاستخدام `sudo`، فلا يمكنك منح نفسك صلاحية root بأمر عادي. استخدم حساب root الذي وفره مزود الخادم أو اطلب من مدير الخادم منحك الصلاحية. لا تشارك كلمة مرور root أو المفتاح الخاص لاتصال SSH.
 
-## 3. تثبيت شمات بأمر واحد
+## 3. تثبيت بولولو بأمر واحد
 
 نفّذ الأمر التالي على خادم الـ VPS:
 
 ```
-sudo curl -sSL https://raw.githubusercontent.com/wissam-al-kahwaji/shammat/main/install.sh | sudo bash
+sudo curl -sSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh | sudo bash
 ```
 
 يقوم المثبّت بما يلي:
 
-1. إنشاء المجلد `/root/shammat` وتنزيل مستودع شمات الرسمي (`https://github.com/wissam-al-kahwaji/shammat`) إليه.
+1. إنشاء المجلد `/root/bouloulou` وتنزيل مستودع بولولو (`https://github.com/alaa-mekibes/bouloulou`) إليه.
 2. جعل `manager.sh` قابلًا للتنفيذ.
-3. إنشاء الأمر العام `shammat` في المسار `/usr/local/bin/shammat`، ليمكنك تشغيل المدير من أي مجلد.
+3. إنشاء الأمر العام `bll` في المسار `/usr/local/bin/bll`، ليمكنك تشغيل المدير من أي مجلد.
 
 عند الانتهاء تظهر الرسالة `Installation completed successfully!`. وللتأكد من وجود الأمر:
 
 ```
-command -v shammat
+command -v bll
 ```
 
-يجب أن تكون النتيجة `/usr/local/bin/shammat`.
+يجب أن تكون النتيجة `/usr/local/bin/bll`.
 
-**مسار التثبيت ما زال مهمًا:** تعتمد سكربتات شمات على وجود المشروع داخل `/root/shammat`. لا تحتاج إلى الانتقال إليه بنفسك، فالأمر `shammat` ينتقل إليه تلقائيًا قبل تشغيل المدير.
+**مسار التثبيت ما زال مهمًا:** تعتمد سكربتات بولولو على وجود المشروع داخل `/root/bouloulou`. لا تحتاج إلى الانتقال إليه بنفسك، فالأمر `bll` ينتقل إليه تلقائيًا قبل تشغيل المدير.
 
-> **راجع السكربت قبل تشغيله:** هذا الأمر يُنزّل سكربتًا من الإنترنت وينفّذه بصلاحيات root. لقراءته أولًا افتح الرابط `https://raw.githubusercontent.com/wissam-al-kahwaji/shammat/main/install.sh` في المتصفح أو نفّذ `curl -sSL https://raw.githubusercontent.com/wissam-al-kahwaji/shammat/main/install.sh`.
+> **راجع السكربت قبل تشغيله:** هذا الأمر يُنزّل سكربتًا من الإنترنت وينفّذه بصلاحيات root. لقراءته أولًا افتح الرابط `https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh` في المتصفح أو نفّذ `curl -sSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh`.
 
-> **هل شمات مثبّت مسبقًا؟** يحذف المثبّت الملفات الموجودة داخل `/root/shammat` قبل تنزيل نسخة جديدة. إذا كان المجلد يحتوي على إعدادات أو بيانات البوت أو الإحصائيات أو نسخ مهمة، فافحصه وخذ نسخة احتياطية قبل إعادة تنفيذ الأمر.
+> **هل بولولو مثبّت مسبقًا؟** يحذف المثبّت الملفات الموجودة داخل `/root/bouloulou` قبل تنزيل نسخة جديدة. إذا كان المجلد يحتوي على إعدادات أو بيانات البوت أو الإحصائيات أو نسخ مهمة، فافحصه وخذ نسخة احتياطية قبل إعادة تنفيذ الأمر.
 
 ## 4. تشغيل الـ Manager
 
 بعد اكتمال التثبيت يكفي أن تكتب:
 
 ```
-shammat
+bll
 ```
 
-وإذا لم تكن مسجّلًا بصفة root فاكتب `sudo shammat`. يمكنك تنفيذه من أي مجلد، وهو مكافئ لتنفيذ `cd /root/shammat && ./manager.sh`.
+وإذا لم تكن مسجّلًا بصفة root فاكتب `sudo bll`. يمكنك تنفيذه من أي مجلد، وهو مكافئ لتنفيذ `cd /root/bouloulou && ./manager.sh`.
 
 ستظهر حالة السيرفر والبوت ثم القائمة الرئيسية. اكتب رقم الخيار المطلوب واتبع التعليمات التي تظهر على الشاشة. للخروج، اكتب `exit` في القائمة الرئيسية.
 
@@ -502,7 +502,7 @@ shammat
 | `1`    | Server Status & Power Control          | تشغيل السيرفر وإيقافه وإعادة تشغيله ومراجعة السجلات، ويعرض التثبيت إن لم يكن مثبّتًا. |
 | `2`    | Interactive In-Game Console (rcon)     | إرسال أوامر ماينكرافت إلى السيرفر العامل. اكتب `exit` أو `quit` للخروج.              |
 | `3`    | Backup Manager & Server Restore        | أخذ نسخة احتياطية يدوية أو استعادة نسخة سابقة.                                        |
-| `4`    | Shammat Telegram Bot Manager           | تثبيت بوت تيليجرام أو إعادة تشغيله أو إعادة ضبطه أو إزالته.                           |
+| `4`    | Bouloulou Telegram Bot Manager           | تثبيت بوت تيليجرام أو إعادة تشغيله أو إعادة ضبطه أو إزالته.                           |
 | `5`    | Setup & Installation Center            | تثبيت السيرفر أو إعادة ضبطه، وتثبيت البوت أو إزالته.                                  |
 | `6`    | Manage In-Game Backup Admins (!backup) | تحديد اللاعبين المسموح لهم بتنفيذ `!backup` من داخل اللعبة.                           |
 
@@ -514,7 +514,7 @@ shammat
 
 1. اختر **5 — Setup & Installation Center**، أي مركز التثبيت والإعداد.
 2. اختر **1 — Install Minecraft Server**. (إذا كان السيرفر مثبّتًا مسبقًا فسيُعاد ضبطه و**يُستبدل** إعداده.)
-3. يشغّل شمات أولًا `setup_docker.sh` لتثبيت Docker، ثم يطرح عليك الأسئلة التالية:
+3. يشغّل بولولو أولًا `setup_docker.sh` لتثبيت Docker، ثم يطرح عليك الأسئلة التالية:
    1. **إصدار ماينكرافت** — إجباري، مثل `1.21` أو `1.20.1`. تُقبل الأرقام والنقاط فقط.
    2. **نوع السيرفر** (اضغط Enter لاختيار الافتراضي Vanilla):
       - **Vanilla:** السيرفر القياسي دون منصة مودات أو إضافات.
@@ -541,7 +541,7 @@ IP-ADDRESS:8080
 
 ### صورة Docker ومعمارية الخدمات
 
-لا يقوم مشروع شمات ببناء صورة Minecraft مخصصة من الصفر. بل ينشئ سكربت الإعداد ملف Docker Compose لتشغيل الصورة الجاهزة [`itzg/minecraft-server`](https://github.com/itzg/docker-minecraft-server)، التي تتم صيانتها في مشروع مستقل.
+لا يقوم مشروع بولولو ببناء صورة Minecraft مخصصة من الصفر. بل ينشئ سكربت الإعداد ملف Docker Compose لتشغيل الصورة الجاهزة [`itzg/minecraft-server`](https://github.com/itzg/docker-minecraft-server)، التي تتم صيانتها في مشروع مستقل.
 
 يضبط الإعداد المُولَّد إصدار ماينكرافت ونوع السيرفر والذاكرة واسم السيرفر واسم العالم والبذرة ووضع التحقق من الحسابات والحد الأقصى للاعبين، ويربط منفذ اللعبة ومجلد بيانات السيرفر. ويُستخدم الاسم `minecraft-server` للحاوية، وكذلك في تكامل بوت تيليجرام.
 
@@ -565,10 +565,10 @@ flowchart TD
     B --> C["إعداد Docker Compose"]
     C --> D["حاوية سيرفر Minecraft"]
     D --> E["بيانات السيرفر الدائمة"]
-    D -- "docker logs" --> G["بوت شمات: Python"]
+    D -- "docker logs" --> G["بوت بولولو: Python"]
     G -- "rcon-cli عبر docker exec" --> D
     G <--> H["Telegram Bot API"]
-    I["systemd: shammat.service"] --> G
+    I["systemd: bouloulou.service"] --> G
     J["cron: يوميًا 07:00"] --> K["backup.sh"]
     G -- "!backup / /backup" --> K
     K --> D
@@ -585,12 +585,12 @@ flowchart TD
 | تشغيل Minecraft    | صورة Docker المسماة `itzg/minecraft-server` | تشغيل نوع السيرفر وإصداره المحددين               |
 | إدارة الحاويات     | Docker Engine وDocker Compose               | إنشاء حاوية Minecraft وإدارتها                   |
 | بوت تيليجرام       | Python 3 (المكتبة القياسية فقط)             | معالجة أحداث اللعبة وأوامر تيليجرام              |
-| إدارة عملية البوت  | systemd                                     | تشغيل ومراقبة الخدمة `shammat.service`           |
+| إدارة عملية البوت  | systemd                                     | تشغيل ومراقبة الخدمة `bouloulou.service`           |
 | النسخ المجدولة     | cron و`7z` (p7zip)                          | نسخة يومية الساعة 07:00 مقسّمة إلى أجزاء صغيرة   |
 | بيانات اللعبة      | مجلد محلي مربوط بالمسار `/data`             | حفظ العالم وملفات السيرفر خارج الحاوية           |
 | التكامل مع الرسائل | Telegram Bot API                            | إرسال الإشعارات واستقبال أوامر البوت             |
 
-تتم صيانة صورة Minecraft من قبل مشروع `itzg/docker-minecraft-server` المستقل، وهي اعتماد خارجي يستخدمه شمات. أما شمات فيوفّر سكربتات الإدارة والإعداد التي تربط هذه المكونات معًا؛ ولا يدّعي المشروع تطوير برنامج سيرفر Minecraft نفسه أو صيانته.
+تتم صيانة صورة Minecraft من قبل مشروع `itzg/docker-minecraft-server` المستقل، وهي اعتماد خارجي يستخدمه بولولو. أما بولولو فيوفّر سكربتات الإدارة والإعداد التي تربط هذه المكونات معًا؛ ولا يدّعي المشروع تطوير برنامج سيرفر Minecraft نفسه أو صيانته.
 
 ### التحكم بالسيرفر
 
@@ -620,19 +620,19 @@ flowchart TD
 | **`!backup` داخل اللعبة** (انظر أدناه)               | طوارئ، بعد عدّ تنازلي 60 ثانية داخل اللعبة  |
 | **`/backup` في تيليجرام** (للمشرفين فقط)             | طوارئ، بعد العدّ التنازلي نفسه              |
 
-**المتطلبات:** تعتمد النسخ على `7z` (`apt install -y p7zip-full`) وتقرأ بيانات تيليجرام من `/root/shammat/.telegram.env`، لذلك **ثبّت البوت وأعدّه أولًا**. وتأكد من وجود مساحة كافية للقرص تتسع لمجلد السيرفر ولقطة مؤقتة والنسخ المضغوطة.
+**المتطلبات:** تعتمد النسخ على `7z` (`apt install -y p7zip-full`) وتقرأ بيانات تيليجرام من `/root/bouloulou/.telegram.env`، لذلك **ثبّت البوت وأعدّه أولًا**. وتأكد من وجود مساحة كافية للقرص تتسع لمجلد السيرفر ولقطة مؤقتة والنسخ المضغوطة.
 
 **الاستعادة:** اختر **3 — Backup Manager & Server Restore ← 2** ثم اختر النسخة وأكّد. يوقف المدير السيرفر، و**يحذف `/root/minecraft`**، ثم يستخرج الأرشيف المختار ويشغّل السيرفر من جديد. الاستعادة تستبدل بيانات السيرفر الحالية، لذا تأكد من اختيار النسخة الصحيحة واحتفظ بنسخة مستقلة من ملفاتك المهمة.
 
-## 6. تثبيت بوت شمات على تيليجرام (اختياري)
+## 6. تثبيت بوت بولولو على تيليجرام (اختياري)
 
 يمكنك استخدام الـ Manager لتثبيت سيرفر ماينكرافت وإدارته دون تثبيت البوت. البوت إضافة اختيارية (لكن النسخ الاحتياطية تحتاج إلى بيانات تيليجرام الخاصة به).
 
 ### ماذا يفعل البوت؟
 
-يراقب شمات سجلات سيرفر ماينكرافت ويتفاعل مع أحداث اللعبة. ومن وظائفه:
+يراقب بولولو سجلات سيرفر ماينكرافت ويتفاعل مع أحداث اللعبة. ومن وظائفه:
 
-- إرسال رسائل شماتة مرحة عندما يموت اللاعب. تُصنَّف الوفاة (سقوط في الفراغ، حمم، غرق، انفجار، حرق، جوع، سقوط، قتال لاعبين، وحوش، أو عامة) ليحصل كل نوع على ردود مناسبة، ويُحتسب عدد وفيات كل لاعب.
+- إرسال رسائل ساخرة مرحة عندما يموت اللاعب. تُصنَّف الوفاة (سقوط في الفراغ، حمم، غرق، انفجار، حرق، جوع، سقوط، قتال لاعبين، وحوش، أو عامة) ليحصل كل نوع على ردود مناسبة، ويُحتسب عدد وفيات كل لاعب.
 - التفاعل مع دخول اللاعبين وخروجهم والإنجازات، ومع جاهزية السيرفر وخلوّه من اللاعبين.
 - إرسال **رسائل عشوائية** من حين لآخر (من بضع دقائق إلى نحو ساعة)، بنبرة مختلفة عند عدم وجود لاعبين أو في وقت متأخر من الليل.
 - عرض اللاعبين المتصلين وحالة السيرفر (مع مدة التشغيل) وترتيب الأكثر موتًا.
@@ -650,12 +650,12 @@ flowchart TD
 
 ### تثبيت البوت من خلال Manager
 
-1. شغّل الأمر `shammat`.
-2. اختر **4 — Shammat Telegram Bot Manager** أو **5 — Setup & Installation Center**.
+1. شغّل الأمر `bll`.
+2. اختر **4 — Bouloulou Telegram Bot Manager** أو **5 — Setup & Installation Center**.
 3. اختر تثبيت البوت وإعداده.
-4. اختر اللغة من القائمة المرقّمة. تُبنى القائمة من المجلدات الموجودة داخل `language/` (حاليًا `ar` للعربية و`en` للإنجليزية). تُنسخ ملفات `responses.json` و`texts.json` الخاصة باللغة المختارة إلى `/root/shammat` وتستبدل الملفات السابقة.
+4. اختر اللغة من القائمة المرقّمة. تُبنى القائمة من المجلدات الموجودة داخل `language/` (حاليًا `ar` للعربية و`en` للإنجليزية). تُنسخ ملفات `responses.json` و`texts.json` الخاصة باللغة المختارة إلى `/root/bouloulou` وتستبدل الملفات السابقة.
 5. أدخل **رمز البوت** و**Chat ID** عند الطلب.
-6. يحفظ سكربت الإعداد البيانات في `.telegram.env`، وينشئ خدمة `shammat.service` ويشغّلها، ويضيف إلى crontab للمستخدم root **نسخة احتياطية يومية الساعة 07:00**.
+6. يحفظ سكربت الإعداد البيانات في `.telegram.env`، وينشئ خدمة `bouloulou.service` ويشغّلها، ويضيف إلى crontab للمستخدم root **نسخة احتياطية يومية الساعة 07:00**.
 
 يتوقع البوت أن يكون اسم حاوية ماينكرافت `minecraft-server` وأن تكون بيانات السيرفر في `/root/minecraft/data`، كما ينشئ إعداد السيرفر المرفق.
 
@@ -674,25 +674,25 @@ TG_ADMIN_IDS="11111111,22222222" # معرّفات تيليجرام المسمو�
 
 ### إدارة البوت ومراجعة السجلات
 
-من قائمة **4 — Shammat Telegram Bot Manager** يمكنك إعادة تشغيل خدمة البوت، أو إعادة إعداده (يُعيد تشغيل الإعداد بما فيه اختيار اللغة)، أو إزالة الخدمة.
+من قائمة **4 — Bouloulou Telegram Bot Manager** يمكنك إعادة تشغيل خدمة البوت، أو إعادة إعداده (يُعيد تشغيل الإعداد بما فيه اختيار اللغة)، أو إزالة الخدمة.
 
 ولمعرفة حالة الخدمة والسجلات مباشرةً:
 
 ```
-systemctl status shammat --no-pager
-journalctl -u shammat -n 100 --no-pager
+systemctl status bouloulou --no-pager
+journalctl -u bouloulou -n 100 --no-pager
 ```
 
 لمتابعة السجلات مباشرة:
 
 ```
-journalctl -u shammat -f
+journalctl -u bouloulou -f
 ```
 
 تُحفظ إعدادات تيليجرام في:
 
 ```
-/root/shammat/.telegram.env
+/root/bouloulou/.telegram.env
 ```
 
 هذا الملف يحتوي على بيانات سرية؛ لا تنشره ولا ترفعه إلى Git.
@@ -729,15 +729,15 @@ journalctl -u shammat -f
 
 ### تخصيص الرسائل وإضافة لغة جديدة
 
-كل نصوص البوت في الملف `texts.json`، وكل عبارات التفاعل (الوفاة والدخول والسخرية والرسائل العشوائية وغيرها) في `responses.json`؛ وكلاهما يُنسخ من اللغة التي اخترتها. عدّلهما داخل `/root/shammat` لتغيير الصياغة. يُعاد تحميل `texts.json` عند تغيّره، لذا لا تحتاج معظم التعديلات إلى إعادة تشغيل. أما إعادة تشغيل إعداد البوت فتستبدل الملفين بنسخ اللغة الافتراضية، فاحتفظ بنسخة من تعديلاتك.
+كل نصوص البوت في الملف `texts.json`، وكل عبارات التفاعل (الوفاة والدخول والسخرية والرسائل العشوائية وغيرها) في `responses.json`؛ وكلاهما يُنسخ من اللغة التي اخترتها. عدّلهما داخل `/root/bouloulou` لتغيير الصياغة. يُعاد تحميل `texts.json` عند تغيّره، لذا لا تحتاج معظم التعديلات إلى إعادة تشغيل. أما إعادة تشغيل إعداد البوت فتستبدل الملفين بنسخ اللغة الافتراضية، فاحتفظ بنسخة من تعديلاتك.
 
 لإضافة لغة جديدة أنشئ مجلدًا `language/<code>/` يحتوي على `responses.json` و`texts.json` خاصين بها (استخدم `en` كنموذج). ستظهر في قائمة اللغات عند تشغيل إعداد البوت في المرة التالية.
 
 ### اللاعبون المزيفون (البوتات)
 
-تحتفظ كثير من السيرفرات بلاعبين مزيفين (بوتات) داخل العالم، مثل بوت عند مزرعة مخلوقات أو محمّل أجزاء. يمكنك أن تجعل شمات يتجاهلهم: أي اسم يطابق إحدى القواعد **لا يُعامل كلاعب**، فلا يتفاعل معه البوت ولا يحتسبه ولا يحتفظ ببيانات عنه.
+تحتفظ كثير من السيرفرات بلاعبين مزيفين (بوتات) داخل العالم، مثل بوت عند مزرعة مخلوقات أو محمّل أجزاء. يمكنك أن تجعل بولولو يتجاهلهم: أي اسم يطابق إحدى القواعد **لا يُعامل كلاعب**، فلا يتفاعل معه البوت ولا يحتسبه ولا يحتفظ ببيانات عنه.
 
-تُحفظ القواعد في الملف `/root/shammat/fake_players.json`. ينشئ البوت هذا الملف عند أول تشغيل بقوائم فارغة، لذلك **لا يُعدّ أي اسم مزيفًا حتى تضيف القواعد.** مثال:
+تُحفظ القواعد في الملف `/root/bouloulou/fake_players.json`. ينشئ البوت هذا الملف عند أول تشغيل بقوائم فارغة، لذلك **لا يُعدّ أي اسم مزيفًا حتى تضيف القواعد.** مثال:
 
 ```
 {
@@ -762,20 +762,20 @@ journalctl -u shammat -f
 - **لا حاجة لإعادة التشغيل.** يعيد البوت قراءة الملف خلال نحو 5 ثوانٍ من تعديله.
 - **الخطأ لا يعطّل البوت.** إذا لم يكن الملف JSON صحيحًا تبقى القواعد السابقة فعّالة، ويُتخطّى أي تعبير نمطي غير صالح ويُسجَّل في السجلات.
 - يُقبل نص واحد بدل القائمة (`"names": "botmobtrap"`).
-- راجع `journalctl -u shammat -n 50 --no-pager` وابحث عن الأسطر التي تبدأ بـ `[fake-players]`؛ تُظهر عدد القواعد المحمّلة.
+- راجع `journalctl -u bouloulou -n 50 --no-pager` وابحث عن الأسطر التي تبدأ بـ `[fake-players]`؛ تُظهر عدد القواعد المحمّلة.
 
 ## 7. ملفات المشروع
 
 | الملف                                               | الاستخدام                                                         |
 |-----------------------------------------------------|-------------------------------------------------------------------|
-| `install.sh`                                        | المثبّت بأمر واحد؛ وينشئ الأمر `shammat`.                         |
+| `install.sh`                                        | المثبّت بأمر واحد؛ وينشئ الأمر `bll`.                         |
 | `manager.sh`                                        | المدير التفاعلي (لوحة التحكم).                                    |
 | `setup_docker.sh`                                   | تثبيت Docker (من مستودع Ubuntu).                                  |
 | `setup_server.sh`                                   | يطرح أسئلة الإعداد وينشئ السيرفر ويشغّله.                         |
 | `command.sh`                                        | واجهة أوامر اللعبة التفاعلية (RCON).                              |
 | `backup.sh`                                         | سكربت النسخ الاحتياطي (لقطة، أجزاء 7z، رفع تيليجرام، تدوير).      |
 | `setup_bot.sh` و`restart_bot.sh` و`remove_bot.sh`   | تثبيت خدمة البوت وإعادة تشغيلها وإزالتها.                         |
-| `shammat.py` و`shammat.service`                     | بوت تيليجرام وملف خدمة systemd الخاص به.                          |
+| `bouloulou.py` و`bouloulou.service`                     | بوت تيليجرام وملف خدمة systemd الخاص به.                          |
 | `backup_players.json`                               | اللاعبون المسموح لهم بتنفيذ `!backup` داخل اللعبة.                |
 | `fake_players.json`                                  | قواعد اللاعبين المزيفين (البوتات)؛ ينشئه البوت عند أول تشغيل.    |
 | `language/<code>/`                                  | رسائل البوت (`texts.json` و`responses.json`) لكل لغة.             |
@@ -784,26 +784,26 @@ journalctl -u shammat -f
 
 | المسار                        | الاستخدام                                       |
 |-------------------------------|-------------------------------------------------|
-| `/root/shammat`               | ملفات شمات والسكربتات واللغات وإعدادات البوت    |
-| `/root/shammat/.telegram.env` | بيانات تيليجرام السرية                          |
-| `/root/shammat/texts.json` و`responses.json` | رسائل البوت الفعّالة للغة المختارة |
-| `/root/shammat/stats.json` و`state.json`     | إحصائيات الوفيات والحالة المحفوظة للبوت |
-| `/root/shammat/backup_players.json`          | اللاعبون المسموح لهم بتنفيذ `!backup`   |
-| `/root/shammat/fake_players.json`            | قواعد تحديد اللاعبين المزيفين (البوتات) لتجاهلهم   |
+| `/root/bouloulou`               | ملفات بولولو والسكربتات واللغات وإعدادات البوت    |
+| `/root/bouloulou/.telegram.env` | بيانات تيليجرام السرية                          |
+| `/root/bouloulou/texts.json` و`responses.json` | رسائل البوت الفعّالة للغة المختارة |
+| `/root/bouloulou/stats.json` و`state.json`     | إحصائيات الوفيات والحالة المحفوظة للبوت |
+| `/root/bouloulou/backup_players.json`          | اللاعبون المسموح لهم بتنفيذ `!backup`   |
+| `/root/bouloulou/fake_players.json`            | قواعد تحديد اللاعبين المزيفين (البوتات) لتجاهلهم   |
 | `/root/minecraft`             | إعداد Docker وبيانات سيرفر ماينكرافت            |
 | `/root/minecraft/data`        | العالم وملفات السيرفر (مربوطة داخل الحاوية)     |
 | `/root/backups`               | النسخ الاحتياطية المحلية (يُحتفظ بآخر 5)        |
 | `/var/log/backup.log`         | مخرجات النسخة اليومية المجدولة (cron)           |
-| `/etc/systemd/system/shammat.service` | خدمة systemd الخاصة ببوت تيليجرام       |
+| `/etc/systemd/system/bouloulou.service` | خدمة systemd الخاصة ببوت تيليجرام       |
 
 ## حل المشكلات الشائعة
 
-- **ظهور رسالة `Please run this script with root privileges`:** شغّل الأمر باستخدام `sudo`، مثل `sudo shammat`.
-- **ظهور `shammat: command not found`:** لم يكتمل التثبيت. أعد تنفيذ أمر التثبيت وراجع مخرجاته بحثًا عن أخطاء (أكثر الأسباب شيوعًا غياب `git` أو `curl`).
-- **عدم العثور على `manager.sh` أو أحد السكربتات:** تأكد من وجود `/root/shammat` وأنه يحتوي على ملفات المشروع؛ وإن لم يكن كذلك فأعد تنفيذ أمر التثبيت (بعد أخذ نسخة احتياطية من أي إعدادات موجودة).
+- **ظهور رسالة `Please run this script with root privileges`:** شغّل الأمر باستخدام `sudo`، مثل `sudo bll`.
+- **ظهور `bll: command not found`:** لم يكتمل التثبيت. أعد تنفيذ أمر التثبيت وراجع مخرجاته بحثًا عن أخطاء (أكثر الأسباب شيوعًا غياب `git` أو `curl`).
+- **عدم العثور على `manager.sh` أو أحد السكربتات:** تأكد من وجود `/root/bouloulou` وأنه يحتوي على ملفات المشروع؛ وإن لم يكن كذلك فأعد تنفيذ أمر التثبيت (بعد أخذ نسخة احتياطية من أي إعدادات موجودة).
 - **عدم إمكانية الاتصال بالسيرفر:** افحص سجلات الحاوية، وافتح TCP 8080 في جدار الحماية لدى مزود الـ VPS وفي النظام، ثم اتصل عبر `IP-ADDRESS:8080`.
 - **رفض الإصدار أو الـ RAM:** يجب أن تكون الذاكرة بصيغة مثل `4G` (حرف `G` كبير)، ويجب أن يحتوي الإصدار على أرقام ونقاط فقط.
-- **عدم تشغيل البوت:** راجع `systemctl status shammat` و`journalctl -u shammat -n 100 --no-pager` وتحقق من رمز البوت وChat ID ومن وجود `texts.json` و`responses.json` داخل `/root/shammat`.
+- **عدم تشغيل البوت:** راجع `systemctl status bouloulou` و`journalctl -u bouloulou -n 100 --no-pager` وتحقق من رمز البوت وChat ID ومن وجود `texts.json` و`responses.json` داخل `/root/bouloulou`.
 - **عدم تفاعل البوت مع أحداث اللعبة:** تأكد من تشغيل حاوية ماينكرافت وأن اسمها `minecraft-server`.
 - **تيليجرام يقول إن `/backup` للمشرفين فقط:** أضف معرّف حسابك في تيليجرام إلى `TG_ADMIN_IDS` داخل `.telegram.env` ثم أعد تشغيل البوت.
 - **فشل النسخ الاحتياطي فورًا:** تأكد من تثبيت `7z` (`apt install -y p7zip-full`) ومن إعداد البوت (وجود `.telegram.env`) ومن وجود مساحة كافية في القرص.
@@ -819,8 +819,8 @@ journalctl -u shammat -f
 
 ## الترخيص
 
-يستخدم شمات ترخيص **MIT**. يسمح هذا الترخيص بالاستخدام والنسخ والتعديل والنشر والتوزيع، كما يسمح ببيع نسخ من البرنامج أو تقديمه كخدمة مدفوعة، مع الالتزام بشروط الترخيص وإبقاء إشعار حقوق النشر ونص الترخيص. راجع ملف [`LICENSE`](LICENSE).
+يستخدم بولولو ترخيص **MIT**. يسمح هذا الترخيص بالاستخدام والنسخ والتعديل والنشر والتوزيع، كما يسمح ببيع نسخ من البرنامج أو تقديمه كخدمة مدفوعة، مع الالتزام بشروط الترخيص وإبقاء إشعار حقوق النشر ونص الترخيص. راجع ملف [`LICENSE`](LICENSE).
 
 * * *
 
-*Shammat — شمات: بدأ من الشماتة عند موت اللاعب، وأصبح مديرًا بسيطًا لسيرفر ماينكرافت وبوتًا اختياريًا.*
+*Bouloulou — بولولو: مدير بسيط لسيرفر ماينكرافت وبوت اختياري لتيليجرام.*

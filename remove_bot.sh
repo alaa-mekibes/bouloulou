@@ -6,12 +6,12 @@ if [ "$EUID" -ne 0 ]; then
   exit 1
 fi
 
-PROJECT_DIR="/root/shammat"
-SERVICE_NAME="shammat"
+PROJECT_DIR="/root/bouloulou"
+SERVICE_NAME="bouloulou"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 
 echo "----------------------------------------"
-echo "[+] Removing Shammat Bot Service Only..."
+echo "[+] Removing Bouloulou Bot Service Only..."
 echo "----------------------------------------"
 
 # 1. Stop and disable the systemd service
@@ -34,7 +34,7 @@ fi
 # 2. Remove Cron Job for backups
 echo "[+] Removing backup cron job..."
 
-BACKUP_SCRIPT="/root/shammat/backup.sh"
+BACKUP_SCRIPT="/root/bouloulou/backup.sh"
 CURRENT_CRONTAB="$(crontab -l 2>/dev/null || true)"
 
 if echo "$CURRENT_CRONTAB" | grep -Fq "$BACKUP_SCRIPT"; then

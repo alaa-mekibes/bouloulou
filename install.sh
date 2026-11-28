@@ -6,10 +6,10 @@ if [ "$EUID" -ne 0 ]; then
   exit 1
 fi
 
-TARGET_DIR="/root/shammat"
-REPO_URL="https://github.com/wissam-al-kahwaji/shammat.git"
+TARGET_DIR="/root/bouloulou"
+REPO_URL="https://github.com/alaa-mekibes/bouloulou.git"
 
-echo "Installing shammat to $TARGET_DIR..."
+echo "Installing Bouloulou to $TARGET_DIR..."
 
 # Create target directory and get files
 mkdir -p "$TARGET_DIR"
@@ -27,14 +27,14 @@ fi
 # Make manager.sh executable
 chmod +x "$TARGET_DIR/manager.sh"
 
-# Create the global 'shammat' command
-cat << 'EOF' > /usr/local/bin/shammat
+# Create the global 'bll' command
+cat << 'EOF' > /usr/local/bin/bll
 #!/bin/bash
-cd /root/shammat
+cd /root/bouloulou
 exec ./manager.sh "$@"
 EOF
 
-chmod +x /usr/local/bin/shammat
+chmod +x /usr/local/bin/bll
 
 echo "Installation completed successfully!"
-echo "Type 'shammat' from anywhere to run the tool."
+echo "Type 'bll' from anywhere to run the tool."

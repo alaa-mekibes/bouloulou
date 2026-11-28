@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 CONTAINER = "minecraft-server"
 # ===== Settings =====
 MINECRAFT_PATH = "/root/minecraft/data"
-BASE_DIR = "/root/shammat"
+BASE_DIR = "/root/bouloulou"
 RESPONSES_FILE = f"{BASE_DIR}/responses.json"
 TEXTS_FILE = f"{BASE_DIR}/texts.json"                    # all bot texts (change language here only)
 BACKUP_PLAYERS_FILE = f"{BASE_DIR}/backup_players.json"  # in-game names allowed to run !backup
@@ -29,11 +29,11 @@ TG_ENV = f"{BASE_DIR}/.telegram.env"
 BACKUP_CMD = [f"{BASE_DIR}/backup.sh", "--now"]
 BACKUP_DIR = "/root/backups"
 BACKUP_LOG = f"{BASE_DIR}/backup.log"
-LOCK_FILE = "/tmp/shammat_backup.lock"
+LOCK_FILE = "/tmp/bouloulou_backup.lock"
 BACKUP_COUNTDOWN = 60          # seconds of warning when players are online
 FRIENDS = []   # if ALL of them are online, deaths/advancements skip Telegram
 SMART_TG_PREFIXES = ("death_", "advancement", "join", "leave")  # categories that follow the rule above ["death_", "advancement", "join", "leave"]
-BOT_NAME = "Shammat"
+BOT_NAME = "Bouloulou"
 POLL_TIMEOUT = 50
 MAX_AGE = 120                  # ignore Telegram commands older than this (seconds)
 RESYNC_SECONDS = 60            # how often to re-read the online list from the server

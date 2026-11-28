@@ -48,7 +48,7 @@
         },
         {
           "game": "Item insurance isn't active, {player}. You never signed up for the plan.",
-          "tg": "🧾 Shammat Insurance: we regret to inform you, {player}, that the “I wanted to see what happens” case is not covered."
+          "tg": "🧾 Bouloulou Insurance: we regret to inform you, {player}, that the “I wanted to see what happens” case is not covered."
         },
         {
           "game": "Four out of ten, {player}. One extra point for finishing to the end.",
@@ -352,7 +352,7 @@
           "tg": "♨️ {player} tried the new jacuzzi. Great temperature, short stay."
         },
         {
-          "game": "Chef Shammat presents: {player}, volcanic style.",
+          "game": "Chef Bouloulou presents: {player}, volcanic style.",
           "tg": "👨‍🍳 Dish of the day: {player}, roasted on low heat... no wait, on extremely high heat."
         },
         {
@@ -381,11 +381,11 @@
         },
         {
           "game": "Free lesson: lava doesn't make friends.",
-          "tg": "📚 Today's lesson from the Shammat curriculum: glowing liquids are for looking at, not touching.\nStudent {player} failed the subject."
+          "tg": "📚 Today's lesson from the Bouloulou curriculum: glowing liquids are for looking at, not touching.\nStudent {player} failed the subject."
         },
         {
           "game": "Science experiment: lava + {player} = ash. Result: as predicted.",
-          "tg": "🔬 Shammat Lab: {player} was introduced to lava.\nResult: as expected. No need to repeat the experiment."
+          "tg": "🔬 Bouloulou Lab: {player} was introduced to lava.\nResult: as expected. No need to repeat the experiment."
         },
         {
           "game": "Recipe of the day: take {player}, add to lava, wait a second.",
@@ -1408,7 +1408,7 @@
           "tg": "💚 The creepers have been notified of {player}'s arrival. They're ready."
         },
         {
-          "game": "Welcome to Shammat, {player}. Daily adventures, and survivors get applause.",
+          "game": "Welcome to Bouloulou, {player}. Daily adventures, and survivors get applause.",
           "tg": "🎫 Welcome, {player}. Today's offers: daily adventures and unlimited risks."
         },
         {
@@ -1784,7 +1784,7 @@
           "game": "The server is empty, the bot has started talking to itself."
         },
         {
-          "game": "Nobody's left. Even Shammat couldn't find anyone to gloat at.",
+          "game": "Nobody's left. Even Bouloulou couldn't find anyone to gloat at.",
           "tg": "The server is completely empty. A chance to count the losses with no witnesses."
         },
         {
@@ -2550,7 +2550,7 @@
         },
         {
           "game": "{player}, I'm not attacking you; I'm just summarizing what happened.",
-          "tg": "Shammat didn't invent the joke about {player}, the events wrote it themselves."
+          "tg": "Bouloulou didn't invent the joke about {player}, the events wrote it themselves."
         }
       ]
     },
@@ -2770,7 +2770,7 @@
         },
         {
           "game": "{player}... I was watching you a moment ago. Keep going, keep going.",
-          "tg": "👀 Shammat picked a strange message this time… don't ask me what he meant."
+          "tg": "👀 Bouloulou picked a strange message this time… don't ask me what he meant."
         },
         {
           "game": "A small note, {player}: not every sound you hear has a source you need to see.",
@@ -2778,11 +2778,11 @@
         },
         {
           "game": "{player}, if you felt you saw something at the edge of the screen, it probably wasn't anything. Probably.",
-          "tg": "A random message from Shammat. Probably no explanation, and that's for the best."
+          "tg": "A random message from Bouloulou. Probably no explanation, and that's for the best."
         },
         {
           "game": "The server is quiet today... that's not reassuring at all.",
-          "tg": "Shammat went quiet for a bit after this message. Act normal."
+          "tg": "Bouloulou went quiet for a bit after this message. Act normal."
         },
         {
           "game": "{player}, remember the last place you stood. No need to know why right now.",
@@ -2820,15 +2820,15 @@
         },
         {
           "game": "{player}, if you see a block somewhere you don't remember placing… don't rush to remove it.",
-          "tg": "Shammat has a note for {player}: not everything you remember building, you actually built."
+          "tg": "Bouloulou has a note for {player}: not everything you remember building, you actually built."
         },
         {
           "game": "Stay where you are for a moment, {player}. Something changed, and you don't need to know what yet.",
-          "tg": "Shammat sent a player a strange message. Let's call it a joke and carry on."
+          "tg": "Bouloulou sent a player a strange message. Let's call it a joke and carry on."
         },
         {
           "game": "{player}, don't turn your character around. It won't help this time.",
-          "tg": "Shammat picked one player with a strange message, and the rest have no details."
+          "tg": "Bouloulou picked one player with a strange message, and the rest have no details."
         }
       ]
     },
@@ -2910,7 +2910,7 @@
         },
         {
           "game": "{player}, don't worry. I'm sure the player count is the same one I see.",
-          "tg": "Shammat suggests you close the game. Not advice, just a suggestion."
+          "tg": "Bouloulou suggests you close the game. Not advice, just a suggestion."
         },
         {
           "game": "If you saw a player's name vanish before you could read it, no need to tell me."
@@ -2935,7 +2935,7 @@
         },
         {
           "game": "{player}, if you're the last one awake, don't write it in chat.",
-          "tg": "The night message reached {player}. Shammat won't explain more than that."
+          "tg": "The night message reached {player}. Bouloulou won't explain more than that."
         },
         {
           "game": "{player}, if you come back and find the door open, remember you don't have to go in right away.",
@@ -2943,7 +2943,7 @@
         },
         {
           "game": "{player}, don't go check the sound. Keep going as if you never heard it.",
-          "tg": "Shammat told the player to keep going. That's as much detail as we'll give."
+          "tg": "Bouloulou told the player to keep going. That's as much detail as we'll give."
         }
       ]
     },
@@ -2989,7 +2989,7 @@
         },
         {
           "game": "The server is empty, but not everything in it is asleep.",
-          "tg": "🌘 Nobody's online, and yet Shammat still has something to say."
+          "tg": "🌘 Nobody's online, and yet Bouloulou still has something to say."
         },
         {
           "game": "Not a single player online... I'll leave the lights on.",
@@ -3027,7 +3027,7 @@
         },
         {
           "game": "Nobody's online, but don't take this as an invitation to leave the world unwatched.",
-          "tg": "🌘 The server is empty. Shammat will stay quiet for a while, maybe that's best for everyone."
+          "tg": "🌘 The server is empty. Bouloulou will stay quiet for a while, maybe that's best for everyone."
         },
         {
           "game": "All the players left. No need to check the player list again.",
@@ -3081,11 +3081,11 @@
         },
         {
           "game": "{player}, I saw achievement [{advancement}]... someone got it before you here, but they're not in the player list.",
-          "tg": "Achievement [{advancement}] for {player}, but Shammat isn't convinced that's the whole story."
+          "tg": "Achievement [{advancement}] for {player}, but Bouloulou isn't convinced that's the whole story."
         },
         {
           "game": "Congrats on [{advancement}], {player}. Strangely, the log shows a time earlier than when you joined.",
-          "tg": "Folks, {player} unlocked [{advancement}]. Shammat made a strange comment and refused to explain."
+          "tg": "Folks, {player} unlocked [{advancement}]. Bouloulou made a strange comment and refused to explain."
         },
         {
           "game": "{player}, achievement [{advancement}] unlocked... why did I get another notification at the same moment?",
@@ -3097,18 +3097,18 @@
         },
         {
           "game": "{player}, after [{advancement}] I have a new event in the logs. I won't open its details.",
-          "tg": "The achievement was recorded under {player}'s name. Shammat went quiet as if he saw nothing."
+          "tg": "The achievement was recorded under {player}'s name. Bouloulou went quiet as if he saw nothing."
         },
         {
           "game": "Achievement [{advancement}] complete. {player}, something moved far from you... or so the log says."
         },
         {
           "game": "{player}, achievement [{advancement}] was recorded… but the timing is strange.",
-          "tg": "{player} unlocked [{advancement}]. Shammat has a note, but won't say it in the group."
+          "tg": "{player} unlocked [{advancement}]. Bouloulou has a note, but won't say it in the group."
         },
         {
           "game": "Congrats on [{advancement}], {player}. Don't try to remember everything that happened before it.",
-          "tg": "Shammat congratulated {player} on [{advancement}] and then went quiet. Yes, that's all."
+          "tg": "Bouloulou congratulated {player} on [{advancement}] and then went quiet. Yes, that's all."
         }
       ]
     },
@@ -3150,7 +3150,7 @@
         },
         {
           "game": "{player}, don't go back to the place where you stood a moment ago. You don't need to know why.",
-          "tg": "Shammat sent a strange message to {player}. No need to make a story of it."
+          "tg": "Bouloulou sent a strange message to {player}. No need to make a story of it."
         },
         {
           "game": "{player}, something changed since you left here. Don't look for it.",
@@ -3158,7 +3158,7 @@
         },
         {
           "game": "If you're sure you're alone, {player}, you don't need to prove it.",
-          "tg": "Shammat has started sending strange messages to players. I have no convincing explanation."
+          "tg": "Bouloulou has started sending strange messages to players. I have no convincing explanation."
         },
         {
           "game": "{player}, remember where you put the last torch. And leave it there.",
@@ -3166,11 +3166,11 @@
         },
         {
           "game": "{player}, not everything that vanished means you forgot it.",
-          "tg": "Shammat picked {player} with a vague message. Don't ask me what it means."
+          "tg": "Bouloulou picked {player} with a vague message. Don't ask me what it means."
         },
         {
           "game": "Don't open the chest you don't remember building, {player}.",
-          "tg": "Shammat's message to the player was short… and that's the best thing about it."
+          "tg": "Bouloulou's message to the player was short… and that's the best thing about it."
         }
       ]
     }
