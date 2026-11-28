@@ -1,0 +1,37 @@
+# AGENTS.md — Bouloulou
+
+Fork of `wissam-al-kahwaji/shammat` into `alaa-mekibes/bouloulou`, evolving it with new features for the owner and anyone else using the system.
+
+Bash manager + stdlib-only Python 3 Telegram bot around a Dockerized Minecraft server. No build system, package manifest, test suite, lint/CI config, or `opencode.json` exists here.
+
+## Project identity and workflow
+
+- **Rename is intentional:** replace "shammat" with "bouloulou" in code, docs, the installed command, systemd service, and deployed paths. The name comes from an Algerian bogeyman figure invoked to quiet children — not a typo. Treat remaining `shammat` identifiers (`/root/shammat`, `shammat.py`, `shammat.service`, `shammat` command) as rename debt, not as names to preserve.
+- Plan a feature first, then build it.
+- After every feature or change, offer the user the choice to commit or to commit and push. Wait for that choice; never push unprompted.
+- Linux/Ubuntu server is the only target runtime, never Windows. This Windows 11 workspace is for authoring; the user tests on a second laptop running Ubuntu server. Do not add Windows compatibility or expect the scripts to run here.
+
+## Execution model and hardcoded paths
+
+- Everything assumes a **root install at `/root/shammat`**; server files at `/root/minecraft` (`docker-compose.yml`, `data/`), backups at `/root/backups`. Editing files in this repo does not affect a deployed install until they are copied there.
+- `install.sh` has two modes: if `manager.sh` exists in the current directory it copies the **whole local tree (including hidden files)** into `/root/shammat`; otherwise it deletes `/root/shammat` and clones the upstream repo. Running it from this checkout deploys local, possibly uncommitted changes. It does not install `curl`, `git`, or `python3`.
+- `manager.sh` is the interactive menu; `/usr/local/bin/shammat` just `cd /root/shammat && exec ./manager.sh`. `shammat.py` runs separately as systemd service `shammat.service`. Most management scripts check `EUID == 0`; `backup.sh` and `command.sh` do not, and `setup_docker.sh` calls `sudo` itself.
+- Minecraft is `itzg/minecraft-server:latest` via Docker Compose, container name `minecraft-server`, fixed port **8080** (not 25565). The bot and `command.sh` reach the game via `docker exec minecraft-server rcon-cli`.
+
+## Language and data files
+
+- `language/<code>/texts.json` and `responses.json` are **templates**, not runtime files. `setup_bot.sh` copies the chosen pair to `/root/shammat/`; the bot reads only those top-level copies, and re-running bot setup overwrites local edits.
+- Add a language by creating a folder with both JSON files; the setup menu derives its language list from folder names under `/root/shammat/language`.
+- Bot log parsing (join/leave/death/chat detection) uses English Minecraft log regexes; language files only change outgoing text.
+- Runtime/secret files, not in git: `.telegram.env` (credentials, read at import — missing file or `BOT_TOKEN`/`CHAT_ID` prevents startup), top-level `texts.json`, `responses.json`, `stats.json`, `state.json`, `tg_offset`, `ambient_state.json`, `fake_players.json`, `backup.log`. Only `backup_players.json` is tracked.
+- `texts.json`, `responses.json`, `fake_players.json`, and `backup_players.json` are re-read on mtime change, and bad JSON keeps the last good values. `responses.json` is also written back as shuffle-bag/usage state.
+- The bot's `backup_running()` checks `/tmp/shammat_backup.lock`, while `backup.sh` locks `/tmp/mc_backup.lock`; the two do not coordinate.
+
+## Backups
+
+- `backup.sh` requires `7z` (`p7zip-full`) and sources `.telegram.env`. `--now` skips the 15-minute warning. It stops the container (120s save timeout), snapshots, restarts, then creates 45 MB split 7z archives in `/root/backups/minecraft_<date>/`, keeps 5, and uploads parts to Telegram.
+- Cron `0 7 * * *` is added by `setup_bot.sh` and removed by `remove_bot.sh`. Restore via `manager.sh` runs `rm -rf /root/minecraft` before extracting.
+
+## Verification
+
+- No test or lint runner exists. Verify statically: `bash -n` on changed `.sh` files, compile `shammat.py`, and `python3 -m json.tool` for JSON changes. README.md is the bilingual user manual, not developer docs.
