@@ -299,9 +299,13 @@ The bot supports these commands in its configured chat:
 - `/online` — show online players.
 - `/status` — show server status, uptime, and player count.
 - `/deaths` — show the bot's own death leaderboard (deaths parsed while the bot was running).
-- `/top category` — show a Vanilla stats leaderboard.
+- `/top` — open the Vanilla stats category chooser with inline buttons.
+- `/top category` — show one Vanilla stats leaderboard, 10 players per page.
 - `/player name` — show one player's full Vanilla stats profile.
 - `/weekly` — show stat gains since the latest snapshot at least 7 days old.
+- `/compare name1 name2` — compare two players across every stat.
+- `/rank name` — show a player's position in every leaderboard.
+- `/myprofile name` — show a player's profile by Minecraft name.
 - `/roast` — request a teasing message.
 - `/lastbackup` — show information about the latest backup.
 - `/say message` — send a message to the Minecraft server.
@@ -310,9 +314,11 @@ The bot supports these commands in its configured chat:
 
 #### Vanilla stats leaderboards
 
-`/top` reads Java Edition player stats from `/root/minecraft/data/world/stats/` and maps UUIDs to names with `usercache.json`. Available categories are `deaths`, `playtime`, `mined`, `diamonds`, `debris`, `mobs`, `distance`, `crafted`, `picked_up`, and `jumps`. For example, `/top diamonds` shows the top diamond miners. `/player Steve` shows all categories for one player.
+`/top` reads Java Edition player stats from `/root/minecraft/data/world/stats/` and maps UUIDs to names with `usercache.json`. Running `/top` without a category opens an inline keyboard: Deaths, Kills (total kills), Mob kills, Playtime, Diamonds, Blocks mined, Ancient debris, Items crafted, Items picked up, Distance, and Jumps. Each leaderboard shows 10 players per page with `◀` / `Next ▶` buttons. Text shortcuts also work, for example `/top diamonds`, `/top kills`, and `/top mobs`. `/player Steve` shows all categories for one player.
 
 The bot saves one cumulative snapshot per day in `/root/bouloulou/stats_history/` (excluded from Git). `/weekly` compares current totals with the newest snapshot at least 7 days old, and reports that more history is needed until such a snapshot exists. Vanilla stats are cumulative, so weekly figures are differences between snapshots.
+
+`/compare alaa samaka` puts two players side-by-side in every category. `/rank alaa` shows that player's position and value for every category. `/myprofile alaa` uses the same profile view as `/player alaa`; a Minecraft name is required because the bot does not store Telegram-to-player links.
 
 Bot death counters in `stats.json` remain separate: `/deaths` counts deaths parsed from server logs, while `/top deaths` shows Minecraft's own total. This prevents double counting.
 
@@ -335,6 +341,8 @@ Type these in the Minecraft chat:
 ### Customizing messages and adding a language
 
 All bot texts live in `texts.json`, and all reaction lines (death, join, roast, ambient, and so on) live in `responses.json`; both are copied from the language you selected. Edit them in `/root/bouloulou` to change wording. `texts.json` is reloaded when it changes, so most edits do not need a restart. Re-running the bot setup replaces both files with the language's defaults, so keep a copy of your changes.
+
+Since the compact menu redesign, the bot reads `menu.text.v2` when that key exists and falls back to `menu.text` on older installs. Edit `menu.text.v2` to customize the current menu; older `menu.text` edits remain in the file but are no longer displayed.
 
 To add a new language, create `language/<code>/` containing its own `responses.json` and `texts.json` (use `en` as a template). It will appear in the language list the next time you run the bot setup.
 
@@ -780,9 +788,13 @@ journalctl -u bouloulou -f
 - `/online` — عرض اللاعبين المتصلين.
 - `/status` — عرض حالة السيرفر ومدة التشغيل وعدد اللاعبين.
 - `/deaths` — عرض ترتيب الوفيات الخاص بالبوت (الوفيات التي رصدها البوت أثناء تشغيله).
-- `/top category` — عرض لوحة ترتيب من إحصائيات ماينكرافت الأصلية.
+- `/top` — فتح قائمة تصنيفات إحصائيات ماينكرافت بأزرار تفاعلية.
+- `/top category` — عرض لوحة ترتيب واحدة، 10 لاعبين في كل صفحة.
 - `/player name` — عرض الملف الكامل لأحد اللاعبين من إحصائيات ماينكرافت.
 - `/weekly` — عرض الزيادات في الإحصائيات منذ أحدث لقطة عمرها 7 أيام على الأقل.
+- `/compare name1 name2` — مقارنة لاعبَين في كل التصنيفات.
+- `/rank name` — عرض ترتيب اللاعب ورقمه في كل لوحة.
+- `/myprofile name` — عرض ملف لاعب باسمه في ماينكرافت.
 - `/roast` — طلب رسالة ساخرة.
 - `/lastbackup` — معلومات آخر نسخة احتياطية.
 - `/say message` — إرسال رسالة إلى سيرفر ماينكرافت.
@@ -791,9 +803,11 @@ journalctl -u bouloulou -f
 
 #### لوحات إحصائيات ماينكرافت الأصلية
 
-يقرأ `/top` إحصائيات لاعبي إصدار Java من `/root/minecraft/data/world/stats/` ويربط معرّفات UUID بالأسماء عبر `usercache.json`. التصنيفات المتاحة: `deaths` و`playtime` و`mined` و`diamonds` و`debris` و`mobs` و`distance` و`crafted` و`picked_up` و`jumps`. على سبيل المثال يعرض `/top diamonds` أكثر من استخرج الألماس. ويعرض `/player Steve` كل التصنيفات للاعب واحد.
+يقرأ `/top` إحصائيات لاعبي إصدار Java من `/root/minecraft/data/world/stats/` ويربط معرّفات UUID بالأسماء عبر `usercache.json`. عند كتابة `/top` بدون تصنيف تظهر أزرار اختيار: الوفيات، إجمالي القتلى، قتل الوحوش، وقت اللعب، الألماس، الكتل المُعدّنة، الحطام القديم، العناصر المصنوعة، العناصر المجمّعة، المسافة، والقفزات. كل لوحة تعرض 10 لاعبين في الصفحة مع أزرار `◀` و`التالي ▶`. الاختصارات النصية تعمل أيضًا مثل `/top diamonds` و`/top kills` و`/top mobs`. ويعرض `/player Steve` كل التصنيفات للاعب واحد.
 
 يحفظ البوت لقطة تراكمية واحدة يوميًا في `/root/bouloulou/stats_history/` (مستبعدة من Git). يقارن `/weekly` الإجماليات الحالية بأحدث لقطة عمرها 7 أيام على الأقل، ويخبرك بأن السجل غير كافٍ إلى أن تتوفر مثل هذه اللقطة. إحصائيات ماينكرافت تراكمية، لذلك الأرقام الأسبوعية هي الفروق بين اللقطات.
+
+يقارن `/compare alaa samaka` لاعبَين جنبًا إلى جنب في كل التصنيفات. ويعرض `/rank alaa` ترتيب اللاعب ورقمه في كل لوحة. ويستخدم `/myprofile alaa` نفس عرض الملف الذي يستخدمه `/player alaa`؛ واسم ماينكرافت مطلوب لأن البوت لا يخزّن ربطًا بين مستخدم تيليجرام واللاعب.
 
 عدّادات الوفيات في `stats.json` تبقى منفصلة: `/deaths` يحسب الوفيات المستخرجة من سجلات السيرفر، بينما `/top deaths` يعرض الرقم الذي سجّلته ماينكرافت نفسها. هذا يمنع العدّ المزدوج.
 
@@ -816,6 +830,8 @@ journalctl -u bouloulou -f
 ### تخصيص الرسائل وإضافة لغة جديدة
 
 كل نصوص البوت في الملف `texts.json`، وكل عبارات التفاعل (الوفاة والدخول والسخرية والرسائل العشوائية وغيرها) في `responses.json`؛ وكلاهما يُنسخ من اللغة التي اخترتها. عدّلهما داخل `/root/bouloulou` لتغيير الصياغة. يُعاد تحميل `texts.json` عند تغيّره، لذا لا تحتاج معظم التعديلات إلى إعادة تشغيل. أما إعادة تشغيل إعداد البوت فتستبدل الملفين بنسخ اللغة الافتراضية، فاحتفظ بنسخة من تعديلاتك.
+
+منذ تحديث القائمة المضغوطة يقرأ البوت المفتاح `menu.text.v2` عند وجوده، ويعود إلى `menu.text` في التثبيتات القديمة. عدّل `menu.text.v2` لتخصيص القائمة الحالية؛ تعديلات `menu.text` القديمة تبقى في الملف لكنها لم تعد تظهر.
 
 لإضافة لغة جديدة أنشئ مجلدًا `language/<code>/` يحتوي على `responses.json` و`texts.json` خاصين بها (استخدم `en` كنموذج). ستظهر في قائمة اللغات عند تشغيل إعداد البوت في المرة التالية.
 

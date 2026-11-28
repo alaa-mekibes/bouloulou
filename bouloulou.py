@@ -13,6 +13,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
+import bot_ui
 import mc_stats
 
 # Change Here For Your Container Name
@@ -450,12 +451,25 @@ def tg_send(text, chat=None, buttons=None, html_mode=False):
     return tg_api("sendMessage", params)
 
 
+def tg_edit_or_send(text, chat, message_id=None, buttons=None):
+    """Edit an existing bot message when possible; otherwise send a fresh one."""
+    if message_id is not None:
+        params = {"chat_id": chat, "message_id": message_id, "text": text,
+                  "disable_web_page_preview": "true", "parse_mode": "HTML"}
+        if buttons:
+            params["reply_markup"] = json.dumps({"inline_keyboard": buttons})
+        result = tg_api("editMessageText", params)
+        if result and result.get("ok"):
+            return result
+    return tg_send(text, chat, buttons=buttons, html_mode=True)
+
+
 def tg_answer_callback(cb_id, text=""):
     tg_api("answerCallbackQuery", {"callback_query_id": cb_id, "text": text})
 
 
 def menu_text():
-    return txt("menu.text")
+    return bot_ui.menu_text(txt_raw)
 
 
 def menu_buttons():
@@ -473,7 +487,8 @@ def menu_buttons():
 def register_commands():
     cmds = [(c, txt(f"cmd.{c}")) for c in
             ("menu", "online", "status", "deaths", "top", "player", "weekly",
-             "roast", "say", "lastbackup", "backup", "cancel")]
+             "compare", "rank", "myprofile", "roast", "say", "lastbackup",
+             "backup", "cancel")]
     tg_api("setMyCommands", {"commands": json.dumps(
         [{"command": c, "description": d} for c, d in cmds])})
     
@@ -647,8 +662,9 @@ def maybe_snapshot_stats():
 
 
 def stats_t(key, **fields):
-    if "name" in fields:
-        fields["name"] = esc(fields["name"])
+    for field in ("name", "first", "second"):
+        if field in fields:
+            fields[field] = esc(fields[field])
     return txt(key, **fields)
 
 
@@ -750,6 +766,8 @@ def text_deaths():
 
 TOP_METRIC_ALIASES = {
     "deaths": "deaths",
+    "kills": "total_kills", "total_kills": "total_kills",
+    "player_kills": "player_kills",
     "playtime": "playtime_ticks", "playtime_ticks": "playtime_ticks",
     "distance": "distance_cm", "distance_cm": "distance_cm",
     "mined": "mined", "blocks": "mined",
@@ -759,12 +777,21 @@ TOP_METRIC_ALIASES = {
 }
 
 
-def text_top(arg):
+def top_menu_text():
+    return txt("stats.top.menu_title") + "\n" + txt("stats.top.menu_hint")
+
+
+def send_top_menu(chat, message_id=None):
+    tg_edit_or_send(top_menu_text(), chat, message_id,
+                    bot_ui.top_category_buttons(txt))
+
+
+def text_top(arg, page=1):
     metric = TOP_METRIC_ALIASES.get((arg or "deaths").strip().lower())
     if metric is None:
         return txt("stats.usage_top")
     maybe_snapshot_stats()
-    return mc_stats.render_top(vanilla_stats(), metric, 10, stats_t)
+    return mc_stats.render_top(vanilla_stats(), metric, stats_t, page=page)
 
 
 def text_player(arg):
@@ -773,6 +800,27 @@ def text_player(arg):
         return txt("stats.usage_player")
     maybe_snapshot_stats()
     return mc_stats.render_profile(vanilla_stats(), name, stats_t)
+
+
+def text_compare(arg):
+    names = (arg or "").split()
+    if len(names) != 2:
+        return txt("stats.usage_compare")
+    return mc_stats.render_compare(vanilla_stats(), names[0], names[1], stats_t)
+
+
+def text_rank(arg):
+    name = (arg or "").strip()
+    if not name:
+        return txt("stats.usage_rank")
+    return mc_stats.render_rank(vanilla_stats(), name, stats_t)
+
+
+def text_myprofile(arg):
+    name = (arg or "").strip()
+    if not name:
+        return txt("stats.usage_myprofile")
+    return text_player(name)
 
 
 def text_weekly():
@@ -863,11 +911,20 @@ def handle_tg(upd, m):
     elif head == "/deaths":
         tg_send(text_deaths(), chat, html_mode=True)
     elif head == "/top":
-        tg_send(text_top(arg), chat, html_mode=True)
+        if arg:
+            tg_send(text_top(arg), chat, html_mode=True)
+        else:
+            send_top_menu(chat)
     elif head == "/player":
         tg_send(text_player(arg), chat, html_mode=True)
     elif head == "/weekly":
         tg_send(text_weekly(), chat, html_mode=True)
+    elif head == "/compare":
+        tg_send(text_compare(arg), chat, html_mode=True)
+    elif head == "/rank":
+        tg_send(text_rank(arg), chat, html_mode=True)
+    elif head == "/myprofile":
+        tg_send(text_myprofile(arg), chat, html_mode=True)
     elif head == "/say":
         if not arg:
             tg_send(txt("say.usage"), chat, html_mode=True)
@@ -889,20 +946,31 @@ def handle_tg(upd, m):
 def handle_callback(cb):
     msg = cb.get("message") or {}
     chat = str(msg.get("chat", {}).get("id", ""))
+    message_id = msg.get("message_id")
     if chat not in ALLOWED_CHATS:
         return
     data = cb.get("data", "")
     who = cb.get("from", {}).get("first_name", txt("fallback.callback_user"))
     tg_answer_callback(cb["id"])
 
-    if data == "online":
+    parsed_top = bot_ui.parse_top_callback(data)
+    if data in ("top", "top:menu") or (parsed_top and parsed_top[0] == "menu"):
+        send_top_menu(chat, message_id)
+    elif parsed_top:
+        _, metric, page = parsed_top
+        maybe_snapshot_stats()
+        stats = vanilla_stats()
+        rows = mc_stats.top_players(stats, metric, limit=None)
+        _, current, total = mc_stats.paginate(rows, page)
+        text = mc_stats.render_top(stats, metric, stats_t, page=current)
+        buttons = bot_ui.top_page_buttons(txt, metric, current, total)
+        tg_edit_or_send(text, chat, message_id, buttons)
+    elif data == "online":
         tg_send(text_online(), chat, html_mode=True)
     elif data == "status":
         tg_send(text_status(), chat, html_mode=True)
     elif data == "deaths":
         tg_send(text_deaths(), chat, html_mode=True)
-    elif data == "top":
-        tg_send(text_top(""), chat, html_mode=True)
     elif data == "weekly":
         tg_send(text_weekly(), chat, html_mode=True)
     elif data == "lastbackup":

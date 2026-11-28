@@ -7,8 +7,9 @@ from datetime import date, timedelta
 from pathlib import Path
 
 METRICS = (
-    "deaths", "playtime_ticks", "distance_cm", "mined", "diamonds",
-    "debris", "mob_kills", "crafted", "picked_up", "jumps",
+    "deaths", "total_kills", "mob_kills", "player_kills",
+    "playtime_ticks", "distance_cm", "mined", "diamonds",
+    "debris", "crafted", "picked_up", "jumps",
 )
 
 _DISTANCE_KEYS = (
@@ -51,15 +52,19 @@ def _player_from_file(payload):
     if not isinstance(killed, dict):
         killed = {}
 
+    mob_kills = sum(_as_int(v) for k, v in killed.items() if k != "minecraft:player")
+    player_kills = _as_int(killed.get("minecraft:player"))
     return {
         "deaths": _as_int(custom.get("minecraft:deaths")),
+        "total_kills": mob_kills + player_kills,
+        "mob_kills": mob_kills,
+        "player_kills": player_kills,
         "playtime_ticks": _as_int(custom.get("minecraft:play_time")),
         "distance_cm": sum(_as_int(custom.get(k)) for k in _DISTANCE_KEYS),
         "mined": _sum_values(mined),
         "diamonds": _as_int(mined.get("minecraft:diamond_ore")) +
                     _as_int(mined.get("minecraft:deepslate_diamond_ore")),
         "debris": _as_int(mined.get("minecraft:ancient_debris")),
-        "mob_kills": sum(_as_int(v) for k, v in killed.items() if k != "minecraft:player"),
         "crafted": _as_int(custom.get("minecraft:craft_item")),
         "picked_up": _as_int(custom.get("minecraft:pick_up")),
         "jumps": _as_int(custom.get("minecraft:jump")),
@@ -107,6 +112,15 @@ def top_players(data, metric, limit=10):
             rows.append((name, value))
     rows.sort(key=lambda row: (-row[1], row[0].lower()))
     return rows[:limit]
+
+
+def paginate(rows, page=1, size=10):
+    """Return (page_rows, current_page, total_pages), clamping the page number."""
+    rows = list(rows)
+    total_pages = max(1, (len(rows) + size - 1) // size)
+    current = min(max(1, int(page)), total_pages)
+    start = (current - 1) * size
+    return rows[start:start + size], current, total_pages
 
 
 def find_player(data, name):
@@ -192,17 +206,20 @@ def format_value(metric, value):
     return str(number)
 
 
-def render_top(data, metric, limit, t):
-    """Render a leaderboard using `t(key, **fields)` as the translator."""
+def render_top(data, metric, t, page=1, size=10):
+    """Render one leaderboard page using `t(key, **fields)` as the translator."""
     label = t("stats.metric." + metric)
-    rows = top_players(data, metric, limit)
+    rows = top_players(data, metric, limit=None)
+    page_rows, current, total = paginate(rows, page, size)
     if not rows:
         return t("stats.top.empty", metric=label)
+    offset = (current - 1) * size
     body = "\n".join(
-        t("stats.top.row", rank=i + 1, name=name, value=format_value(metric, value))
-        for i, (name, value) in enumerate(rows)
+        t("stats.top.row", rank=offset + i + 1, name=name,
+          value=format_value(metric, value))
+        for i, (name, value) in enumerate(page_rows)
     )
-    return t("stats.top.title", metric=label) + "\n" + body
+    return t("stats.top.title", metric=label, page=current, pages=total) + "\n" + body
 
 
 def render_profile(data, name, t):
@@ -216,6 +233,47 @@ def render_profile(data, name, t):
         for metric in METRICS
     )
     return t("stats.profile.title", name=canonical) + "\n" + body
+
+
+def render_compare(data, first, second, t):
+    """Compare two players across every metric."""
+    name_a, values_a = find_player(data, first)
+    name_b, values_b = find_player(data, second)
+    if name_a is None or name_b is None:
+        return t("stats.compare.not_found", name=str(first if name_a is None else second))
+
+    rows = []
+    for metric in METRICS:
+        value_a = _as_int(values_a.get(metric))
+        value_b = _as_int(values_b.get(metric))
+        if value_a > value_b:
+            mark = t("stats.compare.win_first")
+        elif value_b > value_a:
+            mark = t("stats.compare.win_second")
+        else:
+            mark = t("stats.compare.tie")
+        rows.append(t("stats.compare.row", label=t("stats.metric." + metric),
+                      first=format_value(metric, value_a),
+                      second=format_value(metric, value_b), mark=mark))
+    return t("stats.compare.title", first=name_a, second=name_b) + "\n" + "\n".join(rows)
+
+
+def render_rank(data, name, t):
+    """Show a player's position in every metric leaderboard."""
+    canonical, values = find_player(data, name)
+    if canonical is None:
+        return t("stats.rank.not_found", name=str(name))
+
+    rows = []
+    for metric in METRICS:
+        leaders = top_players(data, metric, limit=None)
+        position = next((i + 1 for i, row in enumerate(leaders)
+                         if row[0].lower() == canonical.lower()), None)
+        rank = (t("stats.rank.position", rank=position, total=len(leaders))
+                if position is not None else t("stats.rank.unranked"))
+        rows.append(t("stats.rank.row", label=t("stats.metric." + metric),
+                      value=format_value(metric, values.get(metric, 0)), rank=rank))
+    return t("stats.rank.title", name=canonical) + "\n" + "\n".join(rows)
 
 
 def render_weekly(data, history_dir, today, t):

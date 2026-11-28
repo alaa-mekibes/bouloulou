@@ -74,6 +74,8 @@ class McStatsTests(unittest.TestCase):
                 "diamonds": 7,
                 "debris": 2,
                 "mob_kills": 9,
+                "player_kills": 3,
+                "total_kills": 12,
                 "crafted": 30,
                 "picked_up": 40,
                 "jumps": 12,
@@ -152,6 +154,13 @@ class McStatsTests(unittest.TestCase):
         self.assertEqual(mc_stats.format_value("distance_cm", 1275), "13 m")
         self.assertEqual(mc_stats.format_value("distance_cm", 150000), "1.50 km")
 
+    def test_paginate_clamps_out_of_range_pages(self):
+        rows = [(f"p{i}", i) for i in range(1, 26)]
+
+        self.assertEqual(mc_stats.paginate(rows, 2, 10), (rows[10:20], 2, 3))
+        self.assertEqual(mc_stats.paginate(rows, 99, 10), (rows[20:25], 3, 3))
+        self.assertEqual(mc_stats.paginate(rows, 0, 10), (rows[:10], 1, 3))
+
 
 class RenderTests(unittest.TestCase):
     def setUp(self):
@@ -167,14 +176,63 @@ class RenderTests(unittest.TestCase):
         return key + "".join(f"[{k}={v}]" for k, v in sorted(fields.items()))
 
     def test_render_top(self):
-        out = mc_stats.render_top(self.data, "deaths", 1, self.t)
+        out = mc_stats.render_top(self.data, "deaths", self.t, page=1, size=1)
 
         self.assertIn("stats.top.title", out)
         self.assertIn("stats.metric.deaths", out)
         self.assertIn("name=chemsou_", out)
         self.assertIn("value=12", out)
         self.assertNotIn("name=alaa", out)
-        self.assertIn("stats.top.empty", mc_stats.render_top(self.data, "mined", 10, self.t))
+        self.assertIn(
+            "stats.top.empty",
+            mc_stats.render_top(self.data, "mined", self.t, page=1, size=10),
+        )
+
+    def test_render_top_page_numbers_rows_across_pages(self):
+        data = {
+            f"p{i}": {metric: 0 for metric in mc_stats.METRICS}
+            for i in range(1, 13)
+        }
+        for i in range(1, 13):
+            data[f"p{i}"]["deaths"] = 20 - i
+
+        out = mc_stats.render_top(data, "deaths", self.t, page=2, size=10)
+
+        self.assertIn("page=2", out)
+        self.assertIn("pages=2", out)
+        self.assertIn("rank=11", out)
+        self.assertIn("name=p11", out)
+        self.assertNotIn("name=p1[", out)
+
+    def test_render_compare_highlights_winner_and_handles_missing_player(self):
+        self.data["alaa"]["diamonds"] = 7
+        self.data["chemsou_"]["diamonds"] = 3
+
+        out = mc_stats.render_compare(self.data, " ALAA ", "chemsou_", self.t)
+
+        self.assertIn("stats.compare.title", out)
+        self.assertIn("first=alaa", out)
+        self.assertIn("second=chemsou_", out)
+        self.assertIn("stats.compare.win_first", out)
+        self.assertIn(
+            "stats.compare.not_found",
+            mc_stats.render_compare(self.data, "nobody", "alaa", self.t),
+        )
+
+    def test_render_rank_shows_positions_for_every_metric(self):
+        self.data["alaa"]["deaths"] = 7
+        self.data["chemsou_"]["deaths"] = 12
+
+        out = mc_stats.render_rank(self.data, "alaa", self.t)
+
+        self.assertIn("stats.rank.title", out)
+        self.assertIn("rank=2", out)
+        self.assertIn("total=2", out)
+        self.assertIn("stats.rank.unranked", out)
+        self.assertIn(
+            "stats.rank.not_found",
+            mc_stats.render_rank(self.data, "nobody", self.t),
+        )
 
     def test_render_profile(self):
         out = mc_stats.render_profile(self.data, " ALAA ", self.t)
