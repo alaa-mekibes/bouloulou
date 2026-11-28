@@ -1,0 +1,205 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import mc_stats
+
+
+UUID = "442088d4-d1e2-3417-b1cd-dea04af7f4f9"
+OTHER_UUID = "5d397a2a-9a34-3485-acc6-bcd2d5439397"
+
+
+class McStatsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.stats_dir = self.root / "stats"
+        self.stats_dir.mkdir()
+        self.usercache = self.root / "usercache.json"
+        self.usercache.write_text(json.dumps([
+            {"uuid": UUID, "name": "alaa", "expiresOn": "2026-03-07 21:01:08 +0000"},
+            {"uuid": OTHER_UUID, "name": "chemsou_", "expiresOn": "2026-03-07 19:54:28 +0000"},
+        ]), encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write_player(self, uuid, payload):
+        (self.stats_dir / f"{uuid}.json").write_text(json.dumps(payload), encoding="utf-8")
+
+    def sample_payload(self):
+        return {
+            "stats": {
+                "minecraft:custom": {
+                    "minecraft:deaths": 7,
+                    "minecraft:play_time": 36000,
+                    "minecraft:total_world_time": 40000,
+                    "minecraft:walk_one_cm": 1000,
+                    "minecraft:sprint_one_cm": 200,
+                    "minecraft:swim_one_cm": 50,
+                    "minecraft:fly_one_cm": 25,
+                    "minecraft:jump": 12,
+                    "minecraft:craft_item": 30,
+                    "minecraft:pick_up": 40,
+                },
+                "minecraft:mined": {
+                    "minecraft:stone": 100,
+                    "minecraft:iron_ore": 5,
+                    "minecraft:diamond_ore": 4,
+                    "minecraft:deepslate_diamond_ore": 3,
+                    "minecraft:ancient_debris": 2,
+                },
+                "minecraft:killed": {
+                    "minecraft:zombie": 9,
+                    "minecraft:player": 3,
+                },
+            },
+            "DataVersion": 4671,
+        }
+
+    def test_load_player_stats_maps_uuids_and_aggregates(self):
+        self.write_player(UUID, self.sample_payload())
+        self.write_player(OTHER_UUID, {"stats": {"minecraft:custom": {"minecraft:deaths": 3}}})
+
+        data = mc_stats.load_player_stats(self.stats_dir, self.usercache)
+
+        self.assertEqual(
+            data["alaa"],
+            {
+                "deaths": 7,
+                "playtime_ticks": 36000,
+                "distance_cm": 1275,
+                "mined": 114,
+                "diamonds": 7,
+                "debris": 2,
+                "mob_kills": 9,
+                "crafted": 30,
+                "picked_up": 40,
+                "jumps": 12,
+            },
+        )
+        self.assertEqual(data["chemsou_"]["deaths"], 3)
+        self.assertEqual(data["chemsou_"]["mined"], 0)
+
+    def test_load_player_stats_skips_unknown_uuids_and_bad_files(self):
+        self.write_player(UUID, self.sample_payload())
+        unknown = self.root / "unknown.json"
+        unknown.write_text("not json", encoding="utf-8")
+        (self.stats_dir / "00000000-0000-0000-0000-000000000000.json").write_text(
+            json.dumps({"stats": {"minecraft:custom": {"minecraft:deaths": 99}}}),
+            encoding="utf-8",
+        )
+
+        data = mc_stats.load_player_stats(self.stats_dir, self.usercache)
+
+        self.assertEqual(set(data), {"alaa"})
+        self.assertEqual(data["alaa"]["deaths"], 7)
+
+    def test_top_players_sorts_filters_zero_and_limits(self):
+        data = {
+            "alaa": {"deaths": 7},
+            "chemsou_": {"deaths": 12},
+            "peter": {"deaths": 0},
+            "samaka": {"deaths": 12},
+        }
+
+        self.assertEqual(
+            mc_stats.top_players(data, "deaths", limit=2),
+            [("chemsou_", 12), ("samaka", 12)],
+        )
+        self.assertEqual(mc_stats.top_players(data, "mined", limit=5), [])
+
+    def test_find_player_is_case_insensitive(self):
+        data = {"alaa": {"deaths": 7}}
+
+        name, stats = mc_stats.find_player(data, "  ALAA  ")
+
+        self.assertEqual(name, "alaa")
+        self.assertEqual(stats["deaths"], 7)
+        self.assertEqual(mc_stats.find_player(data, "nobody"), (None, None))
+
+    def test_weekly_delta_keeps_only_increases(self):
+        current = {
+            "alaa": {"deaths": 10, "mined": 50},
+            "chemsou_": {"deaths": 4, "mined": 8},
+        }
+        previous = {
+            "alaa": {"deaths": 7, "mined": 60},
+        }
+
+        delta = mc_stats.weekly_delta(current, previous)
+
+        self.assertEqual(delta, {"alaa": {"deaths": 3}, "chemsou_": {"deaths": 4, "mined": 8}})
+
+    def test_snapshot_roundtrip_and_weekly_lookup(self):
+        history = self.root / "history"
+        first = mc_stats.write_snapshot(history, {"alaa": {"deaths": 1}}, "2026-11-20")
+        mc_stats.write_snapshot(history, {"alaa": {"deaths": 2}}, "2026-11-27")
+
+        self.assertTrue(first.exists())
+        self.assertEqual(mc_stats.read_snapshot(history, "2026-11-20"), {"alaa": {"deaths": 1}})
+        self.assertEqual(
+            mc_stats.snapshot_for_week(history, "2026-11-28"),
+            ("2026-11-20", {"alaa": {"deaths": 1}}),
+        )
+        self.assertEqual(mc_stats.snapshot_for_week(history, "2026-11-26"), (None, None))
+
+    def test_format_value(self):
+        self.assertEqual(mc_stats.format_value("deaths", 7), "7")
+        self.assertEqual(mc_stats.format_value("playtime_ticks", 36000), "30m")
+        self.assertEqual(mc_stats.format_value("playtime_ticks", 90000), "1h 15m")
+        self.assertEqual(mc_stats.format_value("distance_cm", 1275), "13 m")
+        self.assertEqual(mc_stats.format_value("distance_cm", 150000), "1.50 km")
+
+
+class RenderTests(unittest.TestCase):
+    def setUp(self):
+        self.data = {
+            "alaa": {metric: 0 for metric in mc_stats.METRICS},
+            "chemsou_": {metric: 0 for metric in mc_stats.METRICS},
+        }
+        self.data["alaa"]["deaths"] = 7
+        self.data["chemsou_"]["deaths"] = 12
+
+    @staticmethod
+    def t(key, **fields):
+        return key + "".join(f"[{k}={v}]" for k, v in sorted(fields.items()))
+
+    def test_render_top(self):
+        out = mc_stats.render_top(self.data, "deaths", 1, self.t)
+
+        self.assertIn("stats.top.title", out)
+        self.assertIn("stats.metric.deaths", out)
+        self.assertIn("name=chemsou_", out)
+        self.assertIn("value=12", out)
+        self.assertNotIn("name=alaa", out)
+        self.assertIn("stats.top.empty", mc_stats.render_top(self.data, "mined", 10, self.t))
+
+    def test_render_profile(self):
+        out = mc_stats.render_profile(self.data, " ALAA ", self.t)
+
+        self.assertIn("name=alaa", out)
+        self.assertIn("stats.metric.deaths", out)
+        self.assertIn("value=7", out)
+        self.assertIn("stats.profile.not_found",
+                      mc_stats.render_profile(self.data, "nobody", self.t))
+
+    def test_render_weekly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            history = Path(tmp)
+            mc_stats.write_snapshot(history, {"alaa": {"deaths": 4}}, "2026-11-20")
+            current = {"alaa": {"deaths": 7}}
+
+            out = mc_stats.render_weekly(current, history, "2026-11-28", self.t)
+
+            self.assertIn("stats.week.title", out)
+            self.assertIn("day=2026-11-20", out)
+            self.assertIn("deaths", out)
+            self.assertIn("value=3", out)
+            self.assertIn("stats.week.none",
+                          mc_stats.render_weekly(current, history, "2026-11-26", self.t))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -9,3 +9,6 @@
 /fake_players.json
 /backup_players.json
 /backup.log
+/stats_history/
+__pycache__/
+*.pyc

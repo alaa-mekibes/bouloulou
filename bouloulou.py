@@ -13,11 +13,16 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
+import mc_stats
+
 # Change Here For Your Container Name
 CONTAINER = "minecraft-server"
 # ===== Settings =====
 MINECRAFT_PATH = "/root/minecraft/data"
 BASE_DIR = "/root/bouloulou"
+MC_WORLD_STATS = f"{MINECRAFT_PATH}/world/stats"
+MC_USERCACHE = f"{MINECRAFT_PATH}/usercache.json"
+STATS_HISTORY_DIR = f"{BASE_DIR}/stats_history"
 RESPONSES_FILE = f"{BASE_DIR}/responses.json"
 TEXTS_FILE = f"{BASE_DIR}/texts.json"                    # all bot texts (change language here only)
 BACKUP_PLAYERS_FILE = f"{BASE_DIR}/backup_players.json"  # in-game names allowed to run !backup
@@ -460,13 +465,15 @@ def menu_buttons():
         [{"text": txt("menu.btn_deaths"), "callback_data": "deaths"},
          {"text": txt("menu.btn_roast"), "callback_data": "roast"}],
         [{"text": txt("menu.btn_lastbackup"), "callback_data": "lastbackup"}],
+        [{"text": txt("menu.btn_top"), "callback_data": "top"},
+         {"text": txt("menu.btn_weekly"), "callback_data": "weekly"}],
     ]
 
 
 def register_commands():
     cmds = [(c, txt(f"cmd.{c}")) for c in
-            ("menu", "online", "status", "deaths", "roast", "say",
-             "lastbackup", "backup", "cancel")]
+            ("menu", "online", "status", "deaths", "top", "player", "weekly",
+             "roast", "say", "lastbackup", "backup", "cancel")]
     tg_api("setMyCommands", {"commands": json.dumps(
         [{"command": c, "description": d} for c, d in cmds])})
     
@@ -506,6 +513,7 @@ def resync_loop():
             if not backup_running():
                 refresh_online()
             save_state()
+            maybe_snapshot_stats()
         except Exception as e:
             log(f"Resync error: {e}")
 
@@ -591,6 +599,57 @@ def deaths_top(limit=5):
     with SLOCK:
         d = load_json(STATS_FILE, {}).get("deaths", {})
     return sorted(d.items(), key=lambda kv: kv[1], reverse=True)[:limit]
+
+
+# ---------- vanilla Minecraft stats ----------
+_vanilla_cache = {"signature": None, "data": {}}
+
+
+def vanilla_stats_dir():
+    candidates = [MC_WORLD_STATS] + sorted(glob.glob(f"{MINECRAFT_PATH}/*/stats"))
+    for path in candidates:
+        if not os.path.isdir(path):
+            continue
+        try:
+            if any(f.endswith(".json") for f in os.listdir(path)):
+                return path
+        except OSError:
+            continue
+    return MC_WORLD_STATS
+
+
+def vanilla_stats():
+    """Read vanilla stats, cached until a stats file or usercache changes."""
+    stats_dir = vanilla_stats_dir()
+    try:
+        files = tuple(sorted(
+            (f, os.path.getmtime(os.path.join(stats_dir, f)))
+            for f in os.listdir(stats_dir) if f.endswith(".json")))
+        signature = (stats_dir, files,
+                     os.path.getmtime(MC_USERCACHE) if os.path.exists(MC_USERCACHE) else None)
+    except OSError:
+        signature = None
+    if signature != _vanilla_cache["signature"]:
+        _vanilla_cache["data"] = mc_stats.load_player_stats(stats_dir, MC_USERCACHE)
+        _vanilla_cache["signature"] = signature
+    return _vanilla_cache["data"]
+
+
+def maybe_snapshot_stats():
+    """Store one cumulative snapshot per day for weekly comparisons."""
+    day = datetime.now().strftime("%Y-%m-%d")
+    if os.path.exists(os.path.join(STATS_HISTORY_DIR, f"{day}.json")):
+        return
+    try:
+        mc_stats.write_snapshot(STATS_HISTORY_DIR, vanilla_stats(), day)
+    except Exception as e:
+        log(f"Could not save stats snapshot: {e}")
+
+
+def stats_t(key, **fields):
+    if "name" in fields:
+        fields["name"] = esc(fields["name"])
+    return txt(key, **fields)
 
 
 # ---------- backup ----------
@@ -689,6 +748,39 @@ def text_deaths():
     return txt("deaths.list", rows=rows)
 
 
+TOP_METRIC_ALIASES = {
+    "deaths": "deaths",
+    "playtime": "playtime_ticks", "playtime_ticks": "playtime_ticks",
+    "distance": "distance_cm", "distance_cm": "distance_cm",
+    "mined": "mined", "blocks": "mined",
+    "diamonds": "diamonds", "debris": "debris", "ancient_debris": "debris",
+    "mobs": "mob_kills", "mob_kills": "mob_kills",
+    "crafted": "crafted", "picked_up": "picked_up", "jumps": "jumps",
+}
+
+
+def text_top(arg):
+    metric = TOP_METRIC_ALIASES.get((arg or "deaths").strip().lower())
+    if metric is None:
+        return txt("stats.usage_top")
+    maybe_snapshot_stats()
+    return mc_stats.render_top(vanilla_stats(), metric, 10, stats_t)
+
+
+def text_player(arg):
+    name = (arg or "").strip()
+    if not name:
+        return txt("stats.usage_player")
+    maybe_snapshot_stats()
+    return mc_stats.render_profile(vanilla_stats(), name, stats_t)
+
+
+def text_weekly():
+    maybe_snapshot_stats()
+    return mc_stats.render_weekly(vanilla_stats(), STATS_HISTORY_DIR,
+                                  datetime.now().strftime("%Y-%m-%d"), stats_t)
+
+
 def text_status():
     r = subprocess.run(["docker", "inspect", "-f", "{{.State.Status}}|{{.State.StartedAt}}", CONTAINER], capture_output=True, text=True)
     if r.returncode != 0 or "|" not in r.stdout:
@@ -770,6 +862,12 @@ def handle_tg(upd, m):
         tg_send(text_lastbackup(), chat, html_mode=True)
     elif head == "/deaths":
         tg_send(text_deaths(), chat, html_mode=True)
+    elif head == "/top":
+        tg_send(text_top(arg), chat, html_mode=True)
+    elif head == "/player":
+        tg_send(text_player(arg), chat, html_mode=True)
+    elif head == "/weekly":
+        tg_send(text_weekly(), chat, html_mode=True)
     elif head == "/say":
         if not arg:
             tg_send(txt("say.usage"), chat, html_mode=True)
@@ -803,6 +901,10 @@ def handle_callback(cb):
         tg_send(text_status(), chat, html_mode=True)
     elif data == "deaths":
         tg_send(text_deaths(), chat, html_mode=True)
+    elif data == "top":
+        tg_send(text_top(""), chat, html_mode=True)
+    elif data == "weekly":
+        tg_send(text_weekly(), chat, html_mode=True)
     elif data == "lastbackup":
         tg_send(text_lastbackup(), chat, html_mode=True)
     elif data == "roast":

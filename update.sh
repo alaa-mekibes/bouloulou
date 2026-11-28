@@ -128,6 +128,56 @@ for f in "${PRESENT_FILES[@]}"; do
   fi
 done
 
+# texts.json is client-owned, so new release keys must be added without
+# overwriting local edits. Pick the template closest to the installed language.
+if command -v python3 >/dev/null 2>&1 && [ -f texts.json ]; then
+  echo "[+] Checking texts.json for new language keys..."
+  python3 - <<'PY'
+import glob
+import json
+import os
+
+base = "/root/bouloulou"
+path = os.path.join(base, "texts.json")
+try:
+    with open(path, encoding="utf-8") as f:
+        current = json.load(f)
+except Exception:
+    raise SystemExit(0)
+if not isinstance(current, dict):
+    raise SystemExit(0)
+
+best = None
+for template in sorted(glob.glob(os.path.join(base, "language", "*", "texts.json"))):
+    try:
+        with open(template, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        continue
+    if not isinstance(data, dict):
+        continue
+    score = sum(1 for k, v in data.items() if k in current and current[k] == v)
+    if best is None or score > best[0]:
+        best = (score, data)
+
+if best is None:
+    raise SystemExit(0)
+
+added = 0
+for key, value in best[1].items():
+    if key not in current:
+        current[key] = value
+        added += 1
+
+if added:
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(current, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+    print(f"    added {added} new text key(s)")
+PY
+fi
+
 chmod +x manager.sh setup_server.sh setup_docker.sh setup_bot.sh restart_bot.sh remove_bot.sh command.sh backup.sh update.sh 2>/dev/null || true
 chmod +x bouloulou.py 2>/dev/null || true
 

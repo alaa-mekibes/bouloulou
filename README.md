@@ -298,12 +298,23 @@ The bot supports these commands in its configured chat:
 - `/start`, `/menu`, or `/help` — open the bot menu with quick buttons.
 - `/online` — show online players.
 - `/status` — show server status, uptime, and player count.
-- `/deaths` — show the death leaderboard.
+- `/deaths` — show the bot's own death leaderboard (deaths parsed while the bot was running).
+- `/top category` — show a Vanilla stats leaderboard.
+- `/player name` — show one player's full Vanilla stats profile.
+- `/weekly` — show stat gains since the latest snapshot at least 7 days old.
 - `/roast` — request a teasing message.
 - `/lastbackup` — show information about the latest backup.
 - `/say message` — send a message to the Minecraft server.
 - `/backup` — request a backup (admins only).
 - `/cancel` — cancel a pending backup countdown (admins only).
+
+#### Vanilla stats leaderboards
+
+`/top` reads Java Edition player stats from `/root/minecraft/data/world/stats/` and maps UUIDs to names with `usercache.json`. Available categories are `deaths`, `playtime`, `mined`, `diamonds`, `debris`, `mobs`, `distance`, `crafted`, `picked_up`, and `jumps`. For example, `/top diamonds` shows the top diamond miners. `/player Steve` shows all categories for one player.
+
+The bot saves one cumulative snapshot per day in `/root/bouloulou/stats_history/` (excluded from Git). `/weekly` compares current totals with the newest snapshot at least 7 days old, and reports that more history is needed until such a snapshot exists. Vanilla stats are cumulative, so weekly figures are differences between snapshots.
+
+Bot death counters in `stats.json` remain separate: `/deaths` counts deaths parsed from server logs, while `/top deaths` shows Minecraft's own total. This prevents double counting.
 
 ### In-game commands
 
@@ -766,12 +777,23 @@ journalctl -u bouloulou -f
 - `/start` أو `/menu` أو `/help` — عرض قائمة البوت مع أزرار سريعة.
 - `/online` — عرض اللاعبين المتصلين.
 - `/status` — عرض حالة السيرفر ومدة التشغيل وعدد اللاعبين.
-- `/deaths` — عرض ترتيب اللاعبين حسب عدد مرات الموت.
+- `/deaths` — عرض ترتيب الوفيات الخاص بالبوت (الوفيات التي رصدها البوت أثناء تشغيله).
+- `/top category` — عرض لوحة ترتيب من إحصائيات ماينكرافت الأصلية.
+- `/player name` — عرض الملف الكامل لأحد اللاعبين من إحصائيات ماينكرافت.
+- `/weekly` — عرض الزيادات في الإحصائيات منذ أحدث لقطة عمرها 7 أيام على الأقل.
 - `/roast` — طلب رسالة ساخرة.
 - `/lastbackup` — معلومات آخر نسخة احتياطية.
 - `/say message` — إرسال رسالة إلى سيرفر ماينكرافت.
 - `/backup` — طلب نسخة احتياطية (للمشرفين فقط).
 - `/cancel` — إلغاء العدّ التنازلي لنسخة احتياطية معلّقة (للمشرفين فقط).
+
+#### لوحات إحصائيات ماينكرافت الأصلية
+
+يقرأ `/top` إحصائيات لاعبي إصدار Java من `/root/minecraft/data/world/stats/` ويربط معرّفات UUID بالأسماء عبر `usercache.json`. التصنيفات المتاحة: `deaths` و`playtime` و`mined` و`diamonds` و`debris` و`mobs` و`distance` و`crafted` و`picked_up` و`jumps`. على سبيل المثال يعرض `/top diamonds` أكثر من استخرج الألماس. ويعرض `/player Steve` كل التصنيفات للاعب واحد.
+
+يحفظ البوت لقطة تراكمية واحدة يوميًا في `/root/bouloulou/stats_history/` (مستبعدة من Git). يقارن `/weekly` الإجماليات الحالية بأحدث لقطة عمرها 7 أيام على الأقل، ويخبرك بأن السجل غير كافٍ إلى أن تتوفر مثل هذه اللقطة. إحصائيات ماينكرافت تراكمية، لذلك الأرقام الأسبوعية هي الفروق بين اللقطات.
+
+عدّادات الوفيات في `stats.json` تبقى منفصلة: `/deaths` يحسب الوفيات المستخرجة من سجلات السيرفر، بينما `/top deaths` يعرض الرقم الذي سجّلته ماينكرافت نفسها. هذا يمنع العدّ المزدوج.
 
 ### الأوامر داخل اللعبة
 
