@@ -8,8 +8,9 @@ fi
 
 TARGET_DIR="/root/bouloulou"
 REPO_URL="https://github.com/alaa-mekibes/bouloulou.git"
+RELEASE_TAG="v1.0.1"
 
-echo "Installing Bouloulou to $TARGET_DIR..."
+echo "Installing Bouloulou $RELEASE_TAG to $TARGET_DIR..."
 
 # Create target directory and get files
 mkdir -p "$TARGET_DIR"
@@ -21,11 +22,19 @@ if [ -f "manager.sh" ]; then
     cp -a ./. "$TARGET_DIR/"      # includes hidden files
 else
     rm -rf "$TARGET_DIR"          # removes the directory itself, hidden files included
-    git clone "$REPO_URL" "$TARGET_DIR"
+    git clone --branch "$RELEASE_TAG" "$REPO_URL" "$TARGET_DIR"
 fi
 
-# Make manager.sh executable
+# Verify the installed code matches this installer's release
+INSTALLED_VERSION=$(cat "$TARGET_DIR/VERSION" 2>/dev/null || echo "unknown")
+if [ "$INSTALLED_VERSION" != "$RELEASE_TAG" ]; then
+    echo "Error: installer targets $RELEASE_TAG but installed VERSION is $INSTALLED_VERSION." >&2
+    exit 1
+fi
+
+# Make scripts executable
 chmod +x "$TARGET_DIR/manager.sh"
+chmod +x "$TARGET_DIR/update.sh"
 
 # Create the global 'bll' command
 cat << 'EOF' > /usr/local/bin/bll
@@ -37,4 +46,5 @@ EOF
 chmod +x /usr/local/bin/bll
 
 echo "Installation completed successfully!"
+echo "Installed version: $INSTALLED_VERSION"
 echo "Type 'bll' from anywhere to run the tool."

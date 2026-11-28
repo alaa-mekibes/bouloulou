@@ -67,12 +67,12 @@ If `sudo` says you are not allowed to use it, you cannot grant yourself root acc
 Run this single command on your VPS:
 
 ```bash
-sudo curl -sSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.0.1/install.sh | sudo bash
 ```
 
 The installer will:
 
-1. Create `/root/bouloulou` and download the official Bouloulou repository (`https://github.com/alaa-mekibes/bouloulou`) into it.
+1. Create `/root/bouloulou` and clone the stable `v1.0.1` release from `https://github.com/alaa-mekibes/bouloulou` into it.
 2. Make `manager.sh` executable.
 3. Create a global `bll` command at `/usr/local/bin/bll`, so you can launch the Manager from any directory.
 
@@ -86,7 +86,9 @@ It should print `/usr/local/bin/bll`.
 
 **The install location still matters.** Bouloulou's scripts expect the project at `/root/bouloulou`. You do not need to `cd` there yourself: the `bll` command does that for you before starting the Manager.
 
-> **Review before you run:** this command downloads a script from the internet and runs it as root. To read it first, open `https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh` in your browser or run `curl -sSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh`.
+> **Review before you run:** this command downloads a script from the internet and runs it as root. To read it first, open `https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.0.1/install.sh` in your browser or run `curl -fsSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.0.1/install.sh | less`. `curl` does not need `sudo`; only the installer execution does. A checksum or signature check may be added in a future release.
+
+**Why a tag and not `main`?** `main` is for development and testing. Users install a tested release tag so they never receive unfinished changes. See [Update Bouloulou](#7-update-bouloulou) for how updates and rollback work.
 
 > **Already installed?** The installer removes the existing files inside `/root/bouloulou` before downloading a fresh copy. If that folder contains configuration, bot credentials, statistics, or backups, inspect it and back it up before running the command again.
 
@@ -367,13 +369,24 @@ Bouloulou releases use **Semantic Versioning** tags: `vMAJOR.MINOR.PATCH`.
 | `v1.1.0` | New backward-compatible feature               |
 | `v2.0.0` | Breaking change                              |
 
-The Manager shows the installed version at the top of the screen. It reads the tracked `VERSION` file, so no Git command is needed just to see the current version. Release notes live on [GitHub Releases](https://github.com/alaa-mekibes/bouloulou/releases).
+The Manager shows the installed version at the top of the screen. It reads the tracked `VERSION` file, so no Git command is needed just to see the current version. Release notes live on [GitHub Releases](https://github.com/alaa-mekibes/bouloulou/releases). The current stable release is `v1.0.1`.
+
+### Where each component comes from
+
+| Component            | Source                       |
+|----------------------|------------------------------|
+| Development          | `main` branch                |
+| Initial installation | stable release tag (`v1.0.1`) |
+| Menu 7 updater       | latest stable tag            |
+| Rollback             | previous installed tag       |
+
+The updater never installs directly from `main`. For maintainers: before tagging a release, bump `VERSION` and `RELEASE_TAG` in `install.sh` together, commit, verify they match, then create the annotated tag and publish the release notes.
 
 ### Update from the Manager
 
 1. Run `bll`.
 2. Choose **7 — Update Bouloulou (GitHub releases)**.
-3. The updater fetches tags, lists available releases, and asks which tag to install. The newest tag is the default; type an older tag to roll back.
+3. The updater fetches tags, compares them with the installed version, lists available releases, and asks which tag to install. The newest tag is the default; type an older tag to roll back.
 4. It snapshots your files, shows the commit log for the change, and asks for confirmation.
 5. It checks out the tag, verifies that `VERSION` matches, restores any missing user files, reloads systemd, and restarts the bot if it is installed.
 
@@ -508,12 +521,12 @@ python3 --version
 نفّذ الأمر التالي على خادم الـ VPS:
 
 ```
-sudo curl -sSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.0.1/install.sh | sudo bash
 ```
 
 يقوم المثبّت بما يلي:
 
-1. إنشاء المجلد `/root/bouloulou` وتنزيل مستودع بولولو (`https://github.com/alaa-mekibes/bouloulou`) إليه.
+1. إنشاء المجلد `/root/bouloulou` واستنساخ الإصدار المستقر `v1.0.1` من المستودع (`https://github.com/alaa-mekibes/bouloulou`) إليه.
 2. جعل `manager.sh` قابلًا للتنفيذ.
 3. إنشاء الأمر العام `bll` في المسار `/usr/local/bin/bll`، ليمكنك تشغيل المدير من أي مجلد.
 
@@ -527,7 +540,9 @@ command -v bll
 
 **مسار التثبيت ما زال مهمًا:** تعتمد سكربتات بولولو على وجود المشروع داخل `/root/bouloulou`. لا تحتاج إلى الانتقال إليه بنفسك، فالأمر `bll` ينتقل إليه تلقائيًا قبل تشغيل المدير.
 
-> **راجع السكربت قبل تشغيله:** هذا الأمر يُنزّل سكربتًا من الإنترنت وينفّذه بصلاحيات root. لقراءته أولًا افتح الرابط `https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh` في المتصفح أو نفّذ `curl -sSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/main/install.sh`.
+> **راجع السكربت قبل تشغيله:** هذا الأمر يُنزّل سكربتًا من الإنترنت وينفّذه بصلاحيات root. لقراءته أولًا افتح الرابط `https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.0.1/install.sh` في المتصفح أو نفّذ `curl -fsSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.0.1/install.sh | less`. لا يحتاج `curl` إلى `sudo`؛ فقط تنفيذ المثبّت يحتاج إلى صلاحيات root. قد تُضاف خطوة التحقق من المجموع أو التوقيع الرقمي في إصدار لاحق.
+
+**لماذا وسم وليس `main`؟** الفرع `main` مخصص للتطوير والاختبار. المستخدمون يثبّتون وسم إصدار مُختبرًا حتى لا يستلموا تغييرات غير مكتملة. راجع [تحديث بولولو](#7-تحديث-بولولو) لمعرفة كيفية التحديث والرجوع.
 
 > **هل بولولو مثبّت مسبقًا؟** يحذف المثبّت الملفات الموجودة داخل `/root/bouloulou` قبل تنزيل نسخة جديدة. إذا كان المجلد يحتوي على إعدادات أو بيانات البوت أو الإحصائيات أو نسخ مهمة، فافحصه وخذ نسخة احتياطية قبل إعادة تنفيذ الأمر.
 
@@ -822,13 +837,24 @@ journalctl -u bouloulou -f
 | `v1.1.0` | ميزة جديدة متوافقة مع الإصدارات السابقة |
 | `v2.0.0` | تغيير كاسر للتوافق               |
 
-يعرض المدير الإصدار المثبّت أعلى الشاشة؛ يقرأه من ملف `VERSION` داخل المستودع، لذلك لا تحتاج إلى أوامر Git لمعرفة الإصدار الحالي. ملاحظات الإصدار على [GitHub Releases](https://github.com/alaa-mekibes/bouloulou/releases).
+يعرض المدير الإصدار المثبّت أعلى الشاشة؛ يقرأه من ملف `VERSION` داخل المستودع، لذلك لا تحتاج إلى أوامر Git لمعرفة الإصدار الحالي. ملاحظات الإصدار على [GitHub Releases](https://github.com/alaa-mekibes/bouloulou/releases). الإصدار المستقر الحالي هو `v1.0.1`.
+
+### مصدر كل مكوّن
+
+| المكوّن              | المصدر                        |
+|----------------------|-------------------------------|
+| التطوير              | الفرع `main`                  |
+| التثبيت الأولي       | وسم إصدار مستقر (`v1.0.1`)     |
+| مُحدِّث الخيار 7     | أحدث وسم مستقر                |
+| الرجوع               | الإصدار المثبّت السابق         |
+
+لا يثبّت المُحدِّث من `main` مباشرةً. للمطوّر: قبل وسم إصدار جديد، حدّث `VERSION` و`RELEASE_TAG` في `install.sh` معًا، ثم التزم التغيير وتحقق من تطابقهما، وبعد ذلك أنشئ الوسم المُعلَّق وانشر ملاحظات الإصدار.
 
 ### التحديث من خلال المدير
 
 1. شغّل `bll`.
 2. اختر **7 — Update Bouloulou (GitHub releases)**.
-3. يجلب المُحدِّث الوسوم ويعرض الإصدارات المتاحة ويسأل عن الوسم المطلوب. الأحدث هو الافتراضي، ويمكنك كتابة وسم أقدم للرجوع إليه.
+3. يجلب المُحدِّث الوسوم ويقارنها بالإصدار المثبّت ويعرض الإصدارات المتاحة ويسأل عن الوسم المطلوب. الأحدث هو الافتراضي، ويمكنك كتابة وسم أقدم للرجوع إليه.
 4. يأخذ نسخة من ملفاتك، ويعرض سجل الالتزامات بين الإصدارين، ثم يطلب تأكيدًا.
 5. ينتقل إلى الوسم، ويتحقق من تطابق `VERSION`، ويستعيد أي ملف مستخدم مفقود، ويعيد تحميل systemd ويُعيد تشغيل البوت إن كان مثبّتًا.
 
