@@ -314,7 +314,7 @@ The bot supports these commands in its configured chat:
 
 #### Vanilla stats leaderboards
 
-`/top` reads Java Edition player stats from `/root/minecraft/data/world/stats/` and maps UUIDs to names with `usercache.json`. Running `/top` without a category opens an inline keyboard: Deaths, Kills (total kills), Mob kills, Playtime, Diamonds, Blocks mined, Ancient debris, Items crafted, Items picked up, Distance, and Jumps. Each leaderboard shows 10 players per page with `◀` / `Next ▶` buttons. Text shortcuts also work, for example `/top diamonds`, `/top kills`, and `/top mobs`. `/player Steve` shows all categories for one player.
+`/top` reads Java Edition player stats from `/root/minecraft/data/world/stats/` and maps UUIDs to names with `usercache.json`. Running `/top` without a category opens an inline keyboard: Deaths, Kills (total kills), Mob kills, Playtime, Diamonds, Blocks mined, Ancient debris, Items crafted, Items picked up, Distance, and Jumps. Each leaderboard shows 10 players per page with `◀` / `Next ▶` buttons. Replies to button presses include a playful line naming the person who pressed the button (their Telegram `@username` when available). Text shortcuts also work, for example `/top diamonds`, `/top kills`, and `/top mobs`. `/player Steve` shows all categories for one player.
 
 The bot saves one cumulative snapshot per day in `/root/bouloulou/stats_history/` (excluded from Git). `/weekly` compares current totals with the newest snapshot at least 7 days old, and reports that more history is needed until such a snapshot exists. Vanilla stats are cumulative, so weekly figures are differences between snapshots.
 
@@ -805,7 +805,7 @@ journalctl -u bouloulou -f
 
 #### لوحات إحصائيات ماينكرافت الأصلية
 
-يقرأ `/top` إحصائيات لاعبي إصدار Java من `/root/minecraft/data/world/stats/` ويربط معرّفات UUID بالأسماء عبر `usercache.json`. عند كتابة `/top` بدون تصنيف تظهر أزرار اختيار: الوفيات، إجمالي القتلى، قتل الوحوش، وقت اللعب، الألماس، الكتل المُعدّنة، الحطام القديم، العناصر المصنوعة، العناصر المجمّعة، المسافة، والقفزات. كل لوحة تعرض 10 لاعبين في الصفحة مع أزرار `◀` و`التالي ▶`. الاختصارات النصية تعمل أيضًا مثل `/top diamonds` و`/top kills` و`/top mobs`. ويعرض `/player Steve` كل التصنيفات للاعب واحد.
+يقرأ `/top` إحصائيات لاعبي إصدار Java من `/root/minecraft/data/world/stats/` ويربط معرّفات UUID بالأسماء عبر `usercache.json`. عند كتابة `/top` بدون تصنيف تظهر أزرار اختيار: الوفيات، إجمالي القتلى، قتل الوحوش، وقت اللعب، الألماس، الكتل المُعدّنة، الحطام القديم، العناصر المصنوعة، العناصر المجمّعة، المسافة، والقفزات. كل لوحة تعرض 10 لاعبين في الصفحة مع أزرار `◀` و`التالي ▶`. وتتضمن الردود على ضغط الأزرار سطراً مضحكاً يذكر اسم من ضغط الزر (أو اسم المستخدم `@username` في تيليجرام عند توفره). الاختصارات النصية تعمل أيضًا مثل `/top diamonds` و`/top kills` و`/top mobs`. ويعرض `/player Steve` كل التصنيفات للاعب واحد.
 
 يحفظ البوت لقطة تراكمية واحدة يوميًا في `/root/bouloulou/stats_history/` (مستبعدة من Git). يقارن `/weekly` الإجماليات الحالية بأحدث لقطة عمرها 7 أيام على الأقل، ويخبرك بأن السجل غير كافٍ إلى أن تتوفر مثل هذه اللقطة. إحصائيات ماينكرافت تراكمية، لذلك الأرقام الأسبوعية هي الفروق بين اللقطات.
 

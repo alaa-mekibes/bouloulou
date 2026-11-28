@@ -116,5 +116,18 @@
   "stats.rank.position": "#{rank}/{total}",
   "stats.rank.unranked": "—",
   "stats.usage_rank": "🏆 Usage: <code>/rank name</code>",
-  "stats.usage_myprofile": "👤 Usage: <code>/myprofile name</code>"
+  "stats.usage_myprofile": "👤 Usage: <code>/myprofile name</code>",
+  "stats.actor.general": "👀 Requested by {who}. Suspicious activity detected.",
+  "stats.actor.deaths": "💀 {who} is checking who's dying the most.",
+  "stats.actor.total_kills": "⚔️ {who} wants to know who's dangerous.",
+  "stats.actor.mob_kills": "👹 {who} is counting monster casualties.",
+  "stats.actor.player_kills": "🗡️ {who} wants a PvP scoreboard.",
+  "stats.actor.playtime_ticks": "🕒 {who} needs to touch grass.",
+  "stats.actor.diamonds": "💎 {who} is checking who's rich.",
+  "stats.actor.mined": "⛏️ {who} hasn't stopped digging.",
+  "stats.actor.debris": "🔥 {who} is hunting ancient treasure.",
+  "stats.actor.crafted": "🔨 {who} wants to see who's been busy.",
+  "stats.actor.picked_up": "🎒 {who} is checking who hoards everything.",
+  "stats.actor.distance_cm": "🧭 {who} is measuring how far everyone wandered.",
+  "stats.actor.jumps": "🦘 {who} wants to know who can't stand still."
 }

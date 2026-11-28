@@ -668,6 +668,10 @@ def stats_t(key, **fields):
     return txt(key, **fields)
 
 
+def callback_note(metric, actor):
+    return txt(bot_ui.attribution_key(metric), who=esc(actor))
+
+
 # ---------- backup ----------
 def backup_running():
     fd = os.open(LOCK_FILE, os.O_RDWR | os.O_CREAT, 0o644)
@@ -777,12 +781,12 @@ TOP_METRIC_ALIASES = {
 }
 
 
-def top_menu_text():
-    return txt("stats.top.menu_title") + "\n" + txt("stats.top.menu_hint")
+def top_menu_text(footer=""):
+    return txt("stats.top.menu_title") + "\n" + txt("stats.top.menu_hint") + footer
 
 
-def send_top_menu(chat, message_id=None):
-    tg_edit_or_send(top_menu_text(), chat, message_id,
+def send_top_menu(chat, message_id=None, footer=""):
+    tg_edit_or_send(top_menu_text(footer), chat, message_id,
                     bot_ui.top_category_buttons(txt))
 
 
@@ -950,12 +954,15 @@ def handle_callback(cb):
     if chat not in ALLOWED_CHATS:
         return
     data = cb.get("data", "")
-    who = cb.get("from", {}).get("first_name", txt("fallback.callback_user"))
+    from_user = cb.get("from") or {}
+    who = from_user.get("first_name") or txt("fallback.callback_user")
+    actor = bot_ui.actor_label(from_user, who)
+    general_note = "\n\n" + callback_note(None, actor)
     tg_answer_callback(cb["id"])
 
     parsed_top = bot_ui.parse_top_callback(data)
     if data in ("top", "top:menu") or (parsed_top and parsed_top[0] == "menu"):
-        send_top_menu(chat, message_id)
+        send_top_menu(chat, message_id, general_note)
     elif parsed_top:
         _, metric, page = parsed_top
         maybe_snapshot_stats()
@@ -963,18 +970,20 @@ def handle_callback(cb):
         rows = mc_stats.top_players(stats, metric, limit=None)
         _, current, total = mc_stats.paginate(rows, page)
         text = mc_stats.render_top(stats, metric, stats_t, page=current)
+        text += "\n\n" + callback_note(metric, actor)
         buttons = bot_ui.top_page_buttons(txt, metric, current, total)
         tg_edit_or_send(text, chat, message_id, buttons)
     elif data == "online":
-        tg_send(text_online(), chat, html_mode=True)
+        tg_send(text_online() + general_note, chat, html_mode=True)
     elif data == "status":
-        tg_send(text_status(), chat, html_mode=True)
+        tg_send(text_status() + general_note, chat, html_mode=True)
     elif data == "deaths":
-        tg_send(text_deaths(), chat, html_mode=True)
+        tg_send(text_deaths() + "\n\n" + callback_note("deaths", actor),
+                chat, html_mode=True)
     elif data == "weekly":
-        tg_send(text_weekly(), chat, html_mode=True)
+        tg_send(text_weekly() + general_note, chat, html_mode=True)
     elif data == "lastbackup":
-        tg_send(text_lastbackup(), chat, html_mode=True)
+        tg_send(text_lastbackup() + general_note, chat, html_mode=True)
     elif data == "roast":
         names = list(get_online())
         if not names:

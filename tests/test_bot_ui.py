@@ -78,6 +78,47 @@ class TopCallbackTests(unittest.TestCase):
         self.assertEqual([b["callback_data"] for b in last], ["top:deaths:2", "top:menu"])
 
 
+class ActorAttributionTests(unittest.TestCase):
+    def test_actor_label_prefers_username(self):
+        self.assertEqual(
+            bot_ui.actor_label({"username": "alaa", "first_name": "Alaa"}, "fallback"),
+            "@alaa",
+        )
+
+    def test_actor_label_falls_back_to_first_name(self):
+        self.assertEqual(
+            bot_ui.actor_label({"first_name": "Alaa"}, "fallback"),
+            "Alaa",
+        )
+
+    def test_actor_label_uses_fallback_when_no_name_exists(self):
+        self.assertEqual(bot_ui.actor_label({}, "fallback"), "fallback")
+
+    def test_attribution_key_matches_each_category(self):
+        expected = {
+            "deaths": "stats.actor.deaths",
+            "total_kills": "stats.actor.total_kills",
+            "mob_kills": "stats.actor.mob_kills",
+            "player_kills": "stats.actor.player_kills",
+            "playtime_ticks": "stats.actor.playtime_ticks",
+            "diamonds": "stats.actor.diamonds",
+            "mined": "stats.actor.mined",
+            "debris": "stats.actor.debris",
+            "crafted": "stats.actor.crafted",
+            "picked_up": "stats.actor.picked_up",
+            "distance_cm": "stats.actor.distance_cm",
+            "jumps": "stats.actor.jumps",
+        }
+
+        for metric, key in expected.items():
+            with self.subTest(metric=metric):
+                self.assertEqual(bot_ui.attribution_key(metric), key)
+
+    def test_attribution_key_falls_back_to_general(self):
+        self.assertEqual(bot_ui.attribution_key(None), "stats.actor.general")
+        self.assertEqual(bot_ui.attribution_key("unknown"), "stats.actor.general")
+
+
 class LanguageKeyTests(unittest.TestCase):
     REQUIRED = (
         "menu.text.v2",
@@ -105,6 +146,19 @@ class LanguageKeyTests(unittest.TestCase):
         "stats.rank.unranked",
         "stats.usage_rank",
         "stats.usage_myprofile",
+        "stats.actor.general",
+        "stats.actor.deaths",
+        "stats.actor.total_kills",
+        "stats.actor.mob_kills",
+        "stats.actor.player_kills",
+        "stats.actor.playtime_ticks",
+        "stats.actor.diamonds",
+        "stats.actor.mined",
+        "stats.actor.debris",
+        "stats.actor.crafted",
+        "stats.actor.picked_up",
+        "stats.actor.distance_cm",
+        "stats.actor.jumps",
     )
 
     def test_both_languages_have_stats_ui_keys(self):

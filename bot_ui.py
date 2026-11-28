@@ -15,6 +15,36 @@ def menu_text(t):
     return t("menu.text")
 
 
+ACTOR_KEYS = {
+    "deaths": "stats.actor.deaths",
+    "total_kills": "stats.actor.total_kills",
+    "mob_kills": "stats.actor.mob_kills",
+    "player_kills": "stats.actor.player_kills",
+    "playtime_ticks": "stats.actor.playtime_ticks",
+    "diamonds": "stats.actor.diamonds",
+    "mined": "stats.actor.mined",
+    "debris": "stats.actor.debris",
+    "crafted": "stats.actor.crafted",
+    "picked_up": "stats.actor.picked_up",
+    "distance_cm": "stats.actor.distance_cm",
+    "jumps": "stats.actor.jumps",
+}
+
+
+def actor_label(from_user, fallback=""):
+    """Return '@username' when available, otherwise the Telegram first name."""
+    if not isinstance(from_user, dict):
+        return fallback
+    username = from_user.get("username")
+    if username:
+        return "@" + str(username)
+    return from_user.get("first_name") or fallback
+
+
+def attribution_key(metric):
+    return ACTOR_KEYS.get(metric, "stats.actor.general")
+
+
 def top_callback(metric, page=1):
     return f"top:{metric}:{page}"
 

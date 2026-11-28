@@ -116,5 +116,18 @@
   "stats.rank.position": "#{rank}/{total}",
   "stats.rank.unranked": "—",
   "stats.usage_rank": "🏆 طريقة الاستخدام: <code>/rank اسم_اللاعب</code>",
-  "stats.usage_myprofile": "👤 طريقة الاستخدام: <code>/myprofile اسم_اللاعب</code>"
+  "stats.usage_myprofile": "👤 طريقة الاستخدام: <code>/myprofile اسم_اللاعب</code>",
+  "stats.actor.general": "👀 طلب من {who}. تم رصد نشاط مشبوه.",
+  "stats.actor.deaths": "💀 {who} يتحقق من أكثر الناس موتاً.",
+  "stats.actor.total_kills": "⚔️ {who} يريد أن يعرف من الأخطر.",
+  "stats.actor.mob_kills": "👹 {who} يحسب ضحايا الوحوش.",
+  "stats.actor.player_kills": "🗡️ {who} يريد لوحة قتال اللاعبين.",
+  "stats.actor.playtime_ticks": "🕒 {who} يحتاج إلى لمس العشب.",
+  "stats.actor.diamonds": "💎 {who} يتحقق من الأثرياء.",
+  "stats.actor.mined": "⛏️ {who} لم يتوقف عن الحفر.",
+  "stats.actor.debris": "🔥 {who} يبحث عن كنز قديم.",
+  "stats.actor.crafted": "🔨 {who} يريد أن يعرف من كان مشغولاً.",
+  "stats.actor.picked_up": "🎒 {who} يتحقق من الذي يجمع كل شيء.",
+  "stats.actor.distance_cm": "🧭 {who} يقيس كم تجول الجميع.",
+  "stats.actor.jumps": "🦘 {who} يريد أن يعرف من لا يهدأ."
 }
