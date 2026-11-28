@@ -40,8 +40,14 @@ class McStatsTests(unittest.TestCase):
                     "minecraft:swim_one_cm": 50,
                     "minecraft:fly_one_cm": 25,
                     "minecraft:jump": 12,
-                    "minecraft:craft_item": 30,
-                    "minecraft:pick_up": 40,
+                },
+                "minecraft:crafted": {
+                    "minecraft:oak_planks": 24,
+                    "minecraft:stick": 6,
+                },
+                "minecraft:picked_up": {
+                    "minecraft:oak_log": 15,
+                    "minecraft:diamond": 5,
                 },
                 "minecraft:mined": {
                     "minecraft:stone": 100,
@@ -77,7 +83,7 @@ class McStatsTests(unittest.TestCase):
                 "player_kills": 3,
                 "total_kills": 12,
                 "crafted": 30,
-                "picked_up": 40,
+                "picked_up": 20,
                 "jumps": 12,
             },
         )

@@ -51,6 +51,12 @@ def _player_from_file(payload):
     killed = stats.get("minecraft:killed", {})
     if not isinstance(killed, dict):
         killed = {}
+    crafted = stats.get("minecraft:crafted", {})
+    if not isinstance(crafted, dict):
+        crafted = {}
+    picked_up = stats.get("minecraft:picked_up", {})
+    if not isinstance(picked_up, dict):
+        picked_up = {}
 
     mob_kills = sum(_as_int(v) for k, v in killed.items() if k != "minecraft:player")
     player_kills = _as_int(killed.get("minecraft:player"))
@@ -65,8 +71,8 @@ def _player_from_file(payload):
         "diamonds": _as_int(mined.get("minecraft:diamond_ore")) +
                     _as_int(mined.get("minecraft:deepslate_diamond_ore")),
         "debris": _as_int(mined.get("minecraft:ancient_debris")),
-        "crafted": _as_int(custom.get("minecraft:craft_item")),
-        "picked_up": _as_int(custom.get("minecraft:pick_up")),
+        "crafted": _sum_values(crafted),
+        "picked_up": _sum_values(picked_up),
         "jumps": _as_int(custom.get("minecraft:jump")),
     }
 
