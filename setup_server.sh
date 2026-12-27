@@ -100,8 +100,8 @@ done
 read -p "Enter Max Players limit (default: 20): " MAX_PLAYERS
 MAX_PLAYERS=${MAX_PLAYERS:-20}
 
-# Fixed Port
-PORT="8080"
+# Fixed Minecraft port
+PORT="25565"
 echo "[i] Server port is locked to: $PORT"
 
 # 3. Ensure UFW Firewall allows the port (Linux)
