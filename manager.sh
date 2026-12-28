@@ -26,6 +26,7 @@ CONTAINER_NAME="minecraft-server"
 BOT_SERVICE="bouloulou.service"
 VERSION_FILE="$BOT_DIR/VERSION"
 BACKUP_PLAYERS_FILE="$BOT_DIR/backup_players.json"
+FAKE_PLAYERS_FILE="$BOT_DIR/fake_players.json"
 
 # Pause utility to return home safely
 pause() {
@@ -141,6 +142,49 @@ except Exception as e:
                 ;;
             3|*) break ;;
         esac
+    done
+}
+
+manage_fake_players() {
+    local choice kind action value
+    while true; do
+        clear
+        echo "=================================================="
+        echo "             Fake Player Rules                    "
+        echo "=================================================="
+        python3 "$BOT_DIR/fake_players.py" list "$FAKE_PLAYERS_FILE" || {
+            echo "Fix the JSON file before editing rules."
+            pause
+            return
+        }
+        echo "--------------------------------------------------"
+        echo " 1) Add rule"
+        echo " 2) Remove rule"
+        echo " 3) Back to Main Menu"
+        read -r -p "Select choice [1-3]: " choice
+        case "$choice" in
+            1) action="add" ;;
+            2) action="remove" ;;
+            3) return ;;
+            *) continue ;;
+        esac
+        echo " 1) Exact name"
+        echo " 2) Prefix"
+        echo " 3) Suffix"
+        echo " 4) Regex pattern"
+        read -r -p "Select rule kind [1-4]: " choice
+        case "$choice" in
+            1) kind="names" ;;
+            2) kind="prefixes" ;;
+            3) kind="suffixes" ;;
+            4) kind="patterns" ;;
+            *) echo "[-] Invalid rule kind"; pause; continue ;;
+        esac
+        read -r -p "Enter rule: " value
+        printf '%s\n' "$value" | python3 "$BOT_DIR/fake_players.py" "$action" "$FAKE_PLAYERS_FILE" "$kind"
+        echo "Rules reload automatically in the bot within a few seconds."
+        echo "The in-game !backup allowlist is separate."
+        pause
     done
 }
 
@@ -326,15 +370,25 @@ bot_manager() {
             echo "--------------------------------------------------"
             echo "1) Restart Bot Service"
             echo "2) Reconfigure / Update Telegram Credentials"
-            echo "3) Remove Bot Service (uninstall)"
-            echo "4) Back to Main Menu"
+            echo "3) View / Change Telegram Group Chat ID"
+            echo "4) Remove Bot Service (uninstall)"
+            echo "5) Back to Main Menu"
             echo "--------------------------------------------------"
-            read -p "Select choice [1-4]: " BOT_CHOICE
+            read -p "Select choice [1-5]: " BOT_CHOICE
             case $BOT_CHOICE in
                 1) [ -f "$BOT_DIR/restart_bot.sh" ] && "$BOT_DIR/restart_bot.sh" ; pause ;;
                 2) [ -f "$BOT_DIR/setup_bot.sh" ] && "$BOT_DIR/setup_bot.sh" ; pause ;;
-                3) [ -f "$BOT_DIR/remove_bot.sh" ] && "$BOT_DIR/remove_bot.sh" ; pause ;;
-                4|*) break ;;
+                3)
+                    python3 "$BOT_DIR/bot_config.py" show-group "$BOT_DIR/.telegram.env"
+                    if python3 "$BOT_DIR/bot_config.py" set-group "$BOT_DIR/.telegram.env"; then
+                        systemctl restart "$BOT_SERVICE"
+                    else
+                        echo "[-] Invalid group ID or configuration write failed; bot was not restarted."
+                    fi
+                    pause
+                    ;;
+                4) [ -f "$BOT_DIR/remove_bot.sh" ] && "$BOT_DIR/remove_bot.sh" ; pause ;;
+                5|*) break ;;
             esac
         else
             echo "[Status] Bot Service: NOT INSTALLED"
@@ -439,6 +493,7 @@ while true; do
     echo " 5) Setup & Installation Center"
     echo " 6) Manage In-Game Backup Admins (!backup)"
     echo " 7) Update Bouloulou (GitHub releases)"
+    echo " 8) Manage Fake Player Rules"
     echo " type 'exit' to Close Control Panel"
     echo "=================================================="
     read -p "Enter choice or command: " MAIN_CHOICE
@@ -456,6 +511,7 @@ while true; do
         5) setup_and_maintenance ;;
         6) manage_backup_players ;;
         7) [ -f "$BOT_DIR/update.sh" ] && "$BOT_DIR/update.sh" ; pause ;;
+        8) manage_fake_players ;;
         *) 
            echo "[-] Invalid option! Type 'exit' to quit the panel."
            sleep 1

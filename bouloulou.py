@@ -14,7 +14,10 @@ import urllib.request
 from datetime import datetime, timezone
 
 import bot_ui
+import bot_config
+import fake_players
 import mc_stats
+import tg_auth
 
 # Change Here For Your Container Name
 CONTAINER = "minecraft-server"
@@ -23,11 +26,9 @@ MINECRAFT_PATH = "/root/minecraft/data"
 BASE_DIR = "/root/bouloulou"
 MC_WORLD_STATS = f"{MINECRAFT_PATH}/world/stats"
 MC_USERCACHE = f"{MINECRAFT_PATH}/usercache.json"
-STATS_HISTORY_DIR = f"{BASE_DIR}/stats_history"
 RESPONSES_FILE = f"{BASE_DIR}/responses.json"
 TEXTS_FILE = f"{BASE_DIR}/texts.json"                    # all bot texts (change language here only)
 BACKUP_PLAYERS_FILE = f"{BASE_DIR}/backup_players.json"  # in-game names allowed to run !backup
-STATS_FILE = f"{BASE_DIR}/stats.json"
 STATE_FILE = f"{BASE_DIR}/state.json"
 OFFSET_FILE = f"{BASE_DIR}/tg_offset"
 WHITELIST_FILE = f"{MINECRAFT_PATH}/whitelist.json"
@@ -63,30 +64,18 @@ AMBIENT_SAVE_EVERY = 60         # idle ticks write the state file at most once p
 _ambient_last_activity = 0.0
 _ambient_cache = None           # state kept in memory so idle ticks touch no disk
 _ambient_last_save = 0.0
+_ambient_tick_started = False
 # ====================
 
 def log(msg):
     print(f"[{datetime.now():%F %T}] {msg}", flush=True)
 
 
-def load_env(path):
-    env = {}
-    with open(path) as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = line.split("=", 1)
-            env[k.strip()] = v.strip().strip('"').strip("'")
-    return env
-
-
-ENV = load_env(TG_ENV)
+ENV = bot_config.load_env(TG_ENV)
 TOKEN = ENV["BOT_TOKEN"]
 MAIN_CHAT = str(ENV["CHAT_ID"])
 EXTRA_CHAT = ENV.get("GROUP_CHAT_ID", "")
 ALLOWED_CHATS = {c for c in (MAIN_CHAT, EXTRA_CHAT) if c}
-ADMIN_IDS = {x.strip() for x in ENV.get("TG_ADMIN_IDS", "").split(",") if x.strip()}
 API = f"https://api.telegram.org/bot{TOKEN}"
 
 # ---------- shared state ----------
@@ -94,7 +83,6 @@ STATE_LOCK = threading.Lock()
 ONLINE_LOCK = threading.Lock()
 SAVE_LOCK = threading.Lock()
 RLOCK = threading.Lock()
-SLOCK = threading.Lock()
 online = set()
 known = set()
 LAST_TS = ""
@@ -125,51 +113,12 @@ def save_json(path, data):
 FAKE_PLAYERS_FILE = os.path.join(os.path.dirname(RESPONSES_FILE), "fake_players.json")
 FAKE_PLAYERS_RELOAD_EVERY = 5   # seconds between checks for edits to the file
  
-DEFAULT_FAKE_PLAYER_RULES = {
-    "_help": (
-        "A name is fake if it matches ANY rule below (case-insensitive). "
-        "names = exact names; prefixes = start of the name; suffixes = end of the name; "
-        "patterns = regular expressions (in JSON write a backslash twice, e.g. \\d). "
-        "Edits are picked up automatically within a few seconds."
-    ),
-    "names": [],
-    "prefixes": [],
-    "suffixes": [],
-    "patterns": [],
-}
+DEFAULT_FAKE_PLAYER_RULES = fake_players.DEFAULT_RULES
  
 _fake_rules = None              # compiled rules currently in use
 _fake_signature = None          # (mtime_ns, size) of the file when it was last read
 _fake_next_check = 0.0
 _fake_lock = threading.Lock()
- 
- 
-def _fake_clean_list(value):
-    if isinstance(value, str):          # forgiving: "botmobtrap" instead of ["botmobtrap"]
-        value = [value]
-    if not isinstance(value, list):
-        return []
-    return [x.strip().lower() for x in value if isinstance(x, str) and x.strip()]
- 
- 
-def _fake_compile(data):
-    patterns = []
-    raw_patterns = data.get("patterns")
-    if isinstance(raw_patterns, str):
-        raw_patterns = [raw_patterns]
-    for raw in raw_patterns if isinstance(raw_patterns, list) else []:
-        if not isinstance(raw, str) or not raw.strip():
-            continue
-        try:
-            patterns.append(re.compile(raw.strip(), re.IGNORECASE))
-        except re.error as e:
-            log(f"[fake-players] ignoring invalid pattern {raw!r}: {e}")
-    return {
-        "names": frozenset(_fake_clean_list(data.get("names"))),
-        "prefixes": tuple(_fake_clean_list(data.get("prefixes"))),
-        "suffixes": tuple(_fake_clean_list(data.get("suffixes"))),
-        "patterns": tuple(patterns),
-    }
  
  
 def _fake_stat():
@@ -203,10 +152,16 @@ def reload_fake_players(force=False):
         if not isinstance(data, dict):
             log("[fake-players] file is not valid JSON (or not an object) - keeping previous rules")
             if _fake_rules is None:
-                _fake_rules = _fake_compile(DEFAULT_FAKE_PLAYER_RULES)
+                _fake_rules = fake_players.compile_rules(DEFAULT_FAKE_PLAYER_RULES)
             return
- 
-    _fake_rules = _fake_compile(data)
+
+    try:
+        _fake_rules = fake_players.compile_rules(data)
+    except ValueError as e:
+        log(f"[fake-players] invalid rules: {e} - keeping previous rules")
+        if _fake_rules is None:
+            _fake_rules = fake_players.compile_rules(DEFAULT_FAKE_PLAYER_RULES)
+        return
     log("[fake-players] rules loaded: "
         f"{len(_fake_rules['names'])} names, {len(_fake_rules['prefixes'])} prefixes, "
         f"{len(_fake_rules['suffixes'])} suffixes, {len(_fake_rules['patterns'])} patterns")
@@ -231,7 +186,7 @@ def _fake_current_rules():
     except Exception as e:
         log(f"[fake-players] reload error: {e}")
         if _fake_rules is None:
-            _fake_rules = _fake_compile(DEFAULT_FAKE_PLAYER_RULES)
+            _fake_rules = fake_players.compile_rules(DEFAULT_FAKE_PLAYER_RULES)
     return _fake_rules
  
  
@@ -448,7 +403,10 @@ def tg_send(text, chat=None, buttons=None, html_mode=False):
         params["parse_mode"] = "HTML"
     if buttons:
         params["reply_markup"] = json.dumps({"inline_keyboard": buttons})
-    return tg_api("sendMessage", params)
+    result = tg_api("sendMessage", params)
+    if isinstance(result, dict) and result.get("ok"):
+        ambient_note_activity()
+    return result
 
 
 def tg_edit_or_send(text, chat, message_id=None, buttons=None):
@@ -459,6 +417,8 @@ def tg_edit_or_send(text, chat, message_id=None, buttons=None):
         if buttons:
             params["reply_markup"] = json.dumps({"inline_keyboard": buttons})
         result = tg_api("editMessageText", params)
+        if isinstance(result, dict) and result.get("ok"):
+            ambient_note_activity()
         if result and result.get("ok"):
             return result
     return tg_send(text, chat, buttons=buttons, html_mode=True)
@@ -480,14 +440,13 @@ def menu_buttons():
         [{"text": txt("menu.btn_deaths"), "callback_data": "deaths"},
          {"text": txt("menu.btn_roast"), "callback_data": "roast"}],
         [{"text": txt("menu.btn_lastbackup"), "callback_data": "lastbackup"}],
-        [{"text": txt("menu.btn_top"), "callback_data": "top"},
-         {"text": txt("menu.btn_weekly"), "callback_data": "weekly"}],
+        [{"text": txt("menu.btn_top"), "callback_data": "top"}],
     ]
 
 
 def register_commands():
     cmds = [(c, txt(f"cmd.{c}")) for c in
-            ("menu", "online", "status", "deaths", "top", "player", "weekly",
+            ("menu", "online", "status", "deaths", "top", "player",
              "compare", "rank", "myprofile", "roast", "say", "lastbackup",
              "backup", "cancel")]
     tg_api("setMyCommands", {"commands": json.dumps(
@@ -507,8 +466,17 @@ def rcon(cmd):
 def game_say(text, color="yellow"):
     comp = [{"text": f"[{BOT_NAME}] ", "color": "gold", "bold": True},
             {"text": text, "color": color}]
-    out = rcon("tellraw @a " + json.dumps(comp))
-    log(f"Game tellraw attempted; response={out!r}")
+    try:
+        result = subprocess.run(
+            ["docker", "exec", CONTAINER, "rcon-cli", "tellraw @a " + json.dumps(comp)],
+            capture_output=True, text=True, timeout=20)
+    except Exception as e:
+        log(f"Game tellraw failed: {e}")
+        return False
+    if result.returncode == 0:
+        ambient_note_activity()
+    log(f"Game tellraw exit={result.returncode}; response={result.stdout.strip()!r}")
+    return result.returncode == 0
 
 
 def refresh_online():
@@ -527,9 +495,10 @@ def resync_loop():
         time.sleep(RESYNC_SECONDS)
         try:
             if not backup_running():
-                refresh_online()
+                names = refresh_online()
+                if names is not None:
+                    random_ambient_tick()
             save_state()
-            maybe_snapshot_stats()
         except Exception as e:
             log(f"Resync error: {e}")
 
@@ -601,20 +570,8 @@ def announce(category, chat=None, to_game=True, to_tg=True, **fields):
         tg_send(tg_text, chat)
 
 
-# ---------- stats ----------
-def add_death(player):
-    with SLOCK:
-        s = load_json(STATS_FILE, {})
-        d = s.setdefault("deaths", {})
-        d[player] = d.get(player, 0) + 1
-        save_json(STATS_FILE, s)
-        return d[player]
-
-
 def deaths_top(limit=5):
-    with SLOCK:
-        d = load_json(STATS_FILE, {}).get("deaths", {})
-    return sorted(d.items(), key=lambda kv: kv[1], reverse=True)[:limit]
+    return mc_stats.top_players(vanilla_stats(), "deaths", limit)
 
 
 # ---------- vanilla Minecraft stats ----------
@@ -649,17 +606,6 @@ def vanilla_stats():
         _vanilla_cache["data"] = mc_stats.load_player_stats(stats_dir, MC_USERCACHE)
         _vanilla_cache["signature"] = signature
     return _vanilla_cache["data"]
-
-
-def maybe_snapshot_stats():
-    """Store one cumulative snapshot per day for weekly comparisons."""
-    day = datetime.now().strftime("%Y-%m-%d")
-    if os.path.exists(os.path.join(STATS_HISTORY_DIR, f"{day}.json")):
-        return
-    try:
-        mc_stats.write_snapshot(STATS_HISTORY_DIR, vanilla_stats(), day)
-    except Exception as e:
-        log(f"Could not save stats snapshot: {e}")
 
 
 def stats_t(key, **fields):
@@ -795,7 +741,6 @@ def text_top(arg, page=1):
     metric = TOP_METRIC_ALIASES.get((arg or "deaths").strip().lower())
     if metric is None:
         return txt("stats.usage_top")
-    maybe_snapshot_stats()
     return mc_stats.render_top(vanilla_stats(), metric, stats_t, page=page)
 
 
@@ -803,7 +748,6 @@ def text_player(arg):
     name = (arg or "").strip()
     if not name:
         return txt("stats.usage_player")
-    maybe_snapshot_stats()
     return mc_stats.render_profile(vanilla_stats(), name, stats_t)
 
 
@@ -826,12 +770,6 @@ def text_myprofile(arg):
     if not name:
         return txt("stats.usage_myprofile")
     return text_player(name)
-
-
-def text_weekly():
-    maybe_snapshot_stats()
-    return mc_stats.render_weekly(vanilla_stats(), STATS_HISTORY_DIR,
-                                  datetime.now().strftime("%Y-%m-%d"), stats_t)
 
 
 def text_status():
@@ -877,9 +815,6 @@ def handle_tg(upd, m):
     if not text:
         return
 
-    is_channel = "channel_post" in upd
-    uid = str(m.get("from", {}).get("id", ""))
-    is_admin = (is_channel and chat == MAIN_CHAT) or uid in ADMIN_IDS
     who = (m.get("from", {}).get("first_name") or m.get("chat", {}).get("title") or txt("fallback.telegram"))
 
     raw = re.sub(r"@\w+", "", text).strip()
@@ -889,7 +824,10 @@ def handle_tg(upd, m):
     arg = parts[1].strip() if len(parts) > 1 else ""
 
     if low in ("backup now", "/backup now", "/backup", "/backup_now", "/backupnow"):
-        if not is_admin:
+        if not tg_auth.can_control_backup(
+                upd, m, MAIN_CHAT, EXTRA_CHAT,
+                lambda group, user: tg_api("getChatMember", {"chat_id": group, "user_id": user})):
+            log(f"Denied Telegram backup control in chat {chat}: sender not verified")
             tg_send(txt("backup.admin_only"), chat, html_mode=True)
             return
         status = request_backup(who)
@@ -900,7 +838,10 @@ def handle_tg(upd, m):
         else:
             tg_send(txt("backup.received"), chat, html_mode=True)
     elif head == "/cancel":
-        if not is_admin:
+        if not tg_auth.can_control_backup(
+                upd, m, MAIN_CHAT, EXTRA_CHAT,
+                lambda group, user: tg_api("getChatMember", {"chat_id": group, "user_id": user})):
+            log(f"Denied Telegram backup control in chat {chat}: sender not verified")
             tg_send(txt("cancel.admin_only"), chat, html_mode=True)
             return
         if cancel_backup(who):
@@ -922,8 +863,6 @@ def handle_tg(upd, m):
             send_top_menu(chat)
     elif head == "/player":
         tg_send(text_player(arg), chat, html_mode=True)
-    elif head == "/weekly":
-        tg_send(text_weekly(), chat, html_mode=True)
     elif head == "/compare":
         tg_send(text_compare(arg), chat, html_mode=True)
     elif head == "/rank":
@@ -966,7 +905,6 @@ def handle_callback(cb):
         send_top_menu(chat, message_id, general_note)
     elif parsed_top:
         _, metric, page = parsed_top
-        maybe_snapshot_stats()
         stats = vanilla_stats()
         rows = mc_stats.top_players(stats, metric, limit=None)
         _, current, total = mc_stats.paginate(rows, page)
@@ -981,8 +919,6 @@ def handle_callback(cb):
     elif data == "deaths":
         tg_send(text_deaths() + "\n\n" + callback_note("deaths", actor),
                 chat, html_mode=True)
-    elif data == "weekly":
-        tg_send(text_weekly() + general_note, chat, html_mode=True)
     elif data == "lastbackup":
         tg_send(text_lastbackup() + general_note, chat, html_mode=True)
     elif data == "roast":
@@ -1173,9 +1109,8 @@ def handle_log_line(text):
                 return
             mark_online(victim)       # a dead player was online
             cat, killer = classify_death(rest)
-            count = add_death(victim)
             log(f"Detected death: player={victim}, category={cat}, killer={killer or 'unknown'}")
-            announce(cat, player=victim, killer=killer, count=count)
+            announce(cat, player=victim, killer=killer)
             return
 
 
@@ -1226,9 +1161,7 @@ def log_loop():
 
 
 def ambient_note_activity():
-    """Call this from your death / join / leave / advancement / chat handlers.
-    It makes the ambient system stay quiet for a moment so it never talks
-    right on top of another bot message."""
+    """Keep ambient messages quiet after a delivered bot message."""
     global _ambient_last_activity
     _ambient_last_activity = time.time()
  
@@ -1265,7 +1198,7 @@ def _ambient_wait(state, reason):
 def random_ambient_tick():
     try:
         now = time.time()
-        global _ambient_cache
+        global _ambient_cache, _ambient_tick_started
         if _ambient_cache is None:
             _ambient_cache = load_json(AMBIENT_STATE_FILE, {})
             if not isinstance(_ambient_cache, dict):
@@ -1274,8 +1207,10 @@ def random_ambient_tick():
  
         # --- time accounting: count only short, recent intervals -----------
         last_tick = state.get("last_tick")
-        dt = now - last_tick if isinstance(last_tick, (int, float)) else 0
+        dt = (now - last_tick if _ambient_tick_started and isinstance(last_tick, (int, float))
+              else 0)
         dt = max(0, min(dt, AMBIENT_MAX_DT))
+        _ambient_tick_started = True
         state["last_tick"] = now
  
         if not isinstance(state.get("target"), (int, float)):
@@ -1351,7 +1286,19 @@ def random_ambient_tick():
  
         game_text, tg_text = result
  
-        # --- commit state BEFORE sending so a crash can never cause spam ----
+        # --- send; only successful destinations consume the timer ----------
+        channels = []
+        send_telegram = random.random() < AMBIENT_TG_CHANCE
+        if game_say(game_text, "gray"):
+            channels.append("game")
+        if send_telegram:
+            response = tg_send(tg_text)
+            if isinstance(response, dict) and response.get("ok"):
+                channels.append("telegram")
+        if not channels:
+            state["retry_at"] = now + AMBIENT_RETRY_DELAY
+            return _ambient_wait(state, "delivery failed")
+
         state["budget"] = 0.0
         state["target"] = ambient_random_interval()
         state["last_sent_at"] = now
@@ -1360,11 +1307,6 @@ def random_ambient_tick():
         state["last_category"] = category
         state["last_block"] = None
         state.pop("retry_at", None)
- 
-        channels = ["game"]
-        send_telegram = random.random() < AMBIENT_TG_CHANCE
-        if send_telegram:
-            channels.append("telegram")
  
         history = state.get("history", [])
         if not isinstance(history, list):
@@ -1381,10 +1323,6 @@ def random_ambient_tick():
         state["history"] = history[-100:]
         _ambient_save(state, force=True)
  
-        # --- send ----------------------------------------------------------
-        game_say(game_text, "gray")
-        if send_telegram:
-            tg_send(tg_text)
         log(f"[ambient] sent ({category}) to {player} via {'+'.join(channels)}")
  
     except Exception as e:

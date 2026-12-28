@@ -3,8 +3,6 @@
 
 import json
 import os
-from datetime import date, timedelta
-from pathlib import Path
 
 METRICS = (
     "deaths", "total_kills", "mob_kills", "player_kills",
@@ -138,68 +136,6 @@ def find_player(data, name):
     return None, None
 
 
-def weekly_delta(current, previous):
-    """Per-player metric increases since a previous snapshot."""
-    result = {}
-    for name, values in current.items():
-        if not isinstance(values, dict):
-            continue
-        old = previous.get(name, {})
-        if not isinstance(old, dict):
-            old = {}
-        changes = {}
-        for metric in METRICS:
-            now = _as_int(values.get(metric))
-            before = _as_int(old.get(metric))
-            if now > before:
-                changes[metric] = now - before
-        if changes:
-            result[name] = changes
-    return result
-
-
-def write_snapshot(history_dir, data, day):
-    """Write a dated snapshot and return its path."""
-    date.fromisoformat(day)  # reject anything that is not a real YYYY-MM-DD date
-    os.makedirs(history_dir, exist_ok=True)
-    path = Path(history_dir) / f"{day}.json"
-    tmp = path.with_suffix(".json.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, path)
-    return path
-
-
-def read_snapshot(history_dir, day):
-    data = _load_json(os.path.join(history_dir, f"{day}.json"), None)
-    return data if isinstance(data, dict) else None
-
-
-def snapshot_for_week(history_dir, today):
-    """Return (day, data) for the newest snapshot at least 7 days old."""
-    try:
-        target = date.fromisoformat(today) - timedelta(days=7)
-        filenames = os.listdir(history_dir)
-    except (ValueError, OSError):
-        return None, None
-
-    candidates = []
-    for filename in filenames:
-        if not filename.endswith(".json"):
-            continue
-        try:
-            day = date.fromisoformat(filename[:-5])
-        except ValueError:
-            continue
-        if day <= target:
-            candidates.append(day)
-
-    if not candidates:
-        return None, None
-    best = max(candidates).isoformat()
-    return best, read_snapshot(history_dir, best)
-
-
 def format_value(metric, value):
     """Display a raw counter using stable, language-independent units."""
     number = _as_int(value)
@@ -280,25 +216,3 @@ def render_rank(data, name, t):
         rows.append(t("stats.rank.row", label=t("stats.metric." + metric),
                       value=format_value(metric, values.get(metric, 0)), rank=rank))
     return t("stats.rank.title", name=canonical) + "\n" + "\n".join(rows)
-
-
-def render_weekly(data, history_dir, today, t):
-    """Render gains since the newest snapshot at least seven days old."""
-    day, previous = snapshot_for_week(history_dir, today)
-    if previous is None:
-        return t("stats.week.none")
-
-    rows = [(name, metric, value)
-            for name, changes in weekly_delta(data, previous).items()
-            for metric, value in changes.items()]
-    rows.sort(key=lambda row: (-row[2], row[0].lower(), row[1]))
-    rows = rows[:10]
-    if not rows:
-        return t("stats.week.empty", day=day)
-
-    body = "\n".join(
-        t("stats.week.row", name=name, label=t("stats.metric." + metric),
-          value=format_value(metric, value))
-        for name, metric, value in rows
-    )
-    return t("stats.week.title", day=day) + "\n" + body

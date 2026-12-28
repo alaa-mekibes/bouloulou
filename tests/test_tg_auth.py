@@ -1,0 +1,85 @@
+import unittest
+from unittest import mock
+
+import tg_auth
+from tests.bot_harness import load_bot
+
+
+MAIN = "-100111"
+GROUP = "-100222"
+
+
+class TelegramBackupAuthTests(unittest.TestCase):
+    def test_channel_post_is_allowed_only_in_main_channel(self):
+        message = {"chat": {"id": MAIN}}
+        self.assertTrue(tg_auth.can_control_backup({"channel_post": message}, message, MAIN, GROUP, None))
+        self.assertFalse(tg_auth.can_control_backup({"message": message}, message, MAIN, GROUP, None))
+        self.assertFalse(tg_auth.can_control_backup({"channel_post": message}, message, "-100333", GROUP, None))
+
+    def test_verified_group_administrators_can_control_backup(self):
+        message = {"chat": {"id": GROUP}, "from": {"id": 42}}
+        for status in ("administrator", "creator"):
+            with self.subTest(status=status):
+                lookup = mock.Mock(return_value={"ok": True, "result": {"status": status}})
+                self.assertTrue(tg_auth.can_control_backup({"message": message}, message, MAIN, GROUP, lookup))
+                lookup.assert_called_once_with(GROUP, 42)
+
+    def test_group_member_or_unidentifiable_sender_is_denied(self):
+        message = {"chat": {"id": GROUP}, "from": {"id": 42}}
+        lookup = mock.Mock(return_value={"ok": True, "result": {"status": "member"}})
+        self.assertFalse(tg_auth.can_control_backup({"message": message}, message, MAIN, GROUP, lookup))
+        for sender in ({"chat": {"id": GROUP}}, {"chat": {"id": GROUP}, "sender_chat": {"id": GROUP},
+                                                  "from": {"id": 1087968824}}):
+            lookup.reset_mock()
+            self.assertFalse(tg_auth.can_control_backup({"message": sender}, sender, MAIN, GROUP, lookup))
+            lookup.assert_not_called()
+
+    def test_mismatched_chat_or_missing_group_is_denied_without_lookup(self):
+        lookup = mock.Mock(return_value={"ok": True, "result": {"status": "creator"}})
+        for chat, group in (("-100444", GROUP), (GROUP, "")):
+            message = {"chat": {"id": chat}, "from": {"id": 42}}
+            self.assertFalse(tg_auth.can_control_backup({"message": message}, message, MAIN, group, lookup))
+        lookup.assert_not_called()
+
+    def test_unavailable_or_malformed_member_lookup_fails_closed(self):
+        message = {"chat": {"id": GROUP}, "from": {"id": 42}}
+        for result in (None, {}, {"ok": False}, {"ok": True}, {"ok": True, "result": "admin"}):
+            with self.subTest(result=result):
+                self.assertFalse(tg_auth.can_control_backup(
+                    {"message": message}, message, MAIN, GROUP, lambda chat, user: result))
+        self.assertFalse(tg_auth.can_control_backup(
+            {"message": message}, message, MAIN, GROUP,
+            lambda chat, user: (_ for _ in ()).throw(RuntimeError("offline"))))
+
+    def test_bot_denies_deprecated_admin_id_in_private_main_chat(self):
+        bot = load_bot()
+        bot.ADMIN_IDS = {"42"}  # An old deployment may still have this setting.
+        message = {"chat": {"id": MAIN}, "from": {"id": 42}, "text": "/backup", "date": 1_000_000}
+        with mock.patch.object(bot.time, "time", return_value=1_000_000), \
+                mock.patch.object(bot, "request_backup") as backup, \
+                mock.patch.object(bot, "tg_send"):
+            bot.handle_tg({"message": message}, message)
+        backup.assert_not_called()
+
+    def test_bot_allows_verified_group_admin_for_backup_and_cancel(self):
+        bot = load_bot()
+        bot.EXTRA_CHAT = GROUP
+        bot.ALLOWED_CHATS.add(GROUP)
+        message = {"chat": {"id": GROUP}, "from": {"id": 42, "first_name": "Alaa"},
+                   "text": "/backup", "date": 1_000_000}
+        with mock.patch.object(bot.time, "time", return_value=1_000_000), \
+                mock.patch.object(bot, "tg_api", return_value={
+                    "ok": True, "result": {"status": "administrator"}}) as api, \
+                mock.patch.object(bot, "request_backup", return_value="accepted") as backup, \
+                mock.patch.object(bot, "cancel_backup", return_value=True) as cancel, \
+                mock.patch.object(bot, "tg_send"):
+            bot.handle_tg({"message": message}, message)
+            message["text"] = "/cancel"
+            bot.handle_tg({"message": message}, message)
+        self.assertEqual(api.call_count, 2)
+        backup.assert_called_once_with("Alaa")
+        cancel.assert_called_once_with("Alaa")
+
+
+if __name__ == "__main__":
+    unittest.main()

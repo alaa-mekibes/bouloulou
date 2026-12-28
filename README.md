@@ -55,7 +55,8 @@ In the menu, choose **5 → 1** to set up Minecraft. Allow **TCP 25565** in your
 | Task | Where to start |
 | --- | --- |
 | Manage the server | Run `sudo bll`; use **menu 1** for power and logs, **menu 2** for the console. |
-| Set up the Telegram bot | Use **menu 4**. Have a BotFather token and Telegram chat ID ready. |
+| Set up the Telegram bot | Use **menu 4**. Have a BotFather token and channel chat ID ready. Optionally configure a group ID there; only verified group admins (or direct posts in the configured channel) can request or cancel Telegram backups. The bot may need group admin access to check membership. |
+| Filter fake players | Use **menu 8** to view, add, or remove exact names, prefixes, suffixes, and regex rules. Changes reload automatically. |
 | Back up or restore | Use **menu 3**. Backups require bot credentials and `7z` (`p7zip-full`); bot setup also schedules daily backups at 07:00. |
 | Update or roll back | Use **menu 7** to select a release tag. See [v1.2.3 notes](docs/releases/v1.2.3.md) or [releases](https://github.com/alaa-mekibes/bouloulou/releases). |
 | Change bot language | Choose English or Arabic during bot setup; templates are in [`language/`](language/). |

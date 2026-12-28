@@ -50,10 +50,5 @@ class UpdateGuardTests(unittest.TestCase):
             script.write_text("#!/bin/bash\necho two\n", encoding="utf-8")
             self.assertIn("manager.sh", git(self.guard, tmp))
 
-    def test_readme_documents_the_workaround(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertEqual(readme.count("git config core.fileMode false"), 2)
-
-
 if __name__ == "__main__":
     unittest.main()

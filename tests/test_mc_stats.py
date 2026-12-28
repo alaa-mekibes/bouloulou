@@ -127,32 +127,6 @@ class McStatsTests(unittest.TestCase):
         self.assertEqual(stats["deaths"], 7)
         self.assertEqual(mc_stats.find_player(data, "nobody"), (None, None))
 
-    def test_weekly_delta_keeps_only_increases(self):
-        current = {
-            "alaa": {"deaths": 10, "mined": 50},
-            "chemsou_": {"deaths": 4, "mined": 8},
-        }
-        previous = {
-            "alaa": {"deaths": 7, "mined": 60},
-        }
-
-        delta = mc_stats.weekly_delta(current, previous)
-
-        self.assertEqual(delta, {"alaa": {"deaths": 3}, "chemsou_": {"deaths": 4, "mined": 8}})
-
-    def test_snapshot_roundtrip_and_weekly_lookup(self):
-        history = self.root / "history"
-        first = mc_stats.write_snapshot(history, {"alaa": {"deaths": 1}}, "2026-11-20")
-        mc_stats.write_snapshot(history, {"alaa": {"deaths": 2}}, "2026-11-27")
-
-        self.assertTrue(first.exists())
-        self.assertEqual(mc_stats.read_snapshot(history, "2026-11-20"), {"alaa": {"deaths": 1}})
-        self.assertEqual(
-            mc_stats.snapshot_for_week(history, "2026-11-28"),
-            ("2026-11-20", {"alaa": {"deaths": 1}}),
-        )
-        self.assertEqual(mc_stats.snapshot_for_week(history, "2026-11-26"), (None, None))
-
     def test_format_value(self):
         self.assertEqual(mc_stats.format_value("deaths", 7), "7")
         self.assertEqual(mc_stats.format_value("playtime_ticks", 36000), "30m")
@@ -248,22 +222,6 @@ class RenderTests(unittest.TestCase):
         self.assertIn("value=7", out)
         self.assertIn("stats.profile.not_found",
                       mc_stats.render_profile(self.data, "nobody", self.t))
-
-    def test_render_weekly(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            history = Path(tmp)
-            mc_stats.write_snapshot(history, {"alaa": {"deaths": 4}}, "2026-11-20")
-            current = {"alaa": {"deaths": 7}}
-
-            out = mc_stats.render_weekly(current, history, "2026-11-28", self.t)
-
-            self.assertIn("stats.week.title", out)
-            self.assertIn("day=2026-11-20", out)
-            self.assertIn("deaths", out)
-            self.assertIn("value=3", out)
-            self.assertIn("stats.week.none",
-                          mc_stats.render_weekly(current, history, "2026-11-26", self.t))
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,12 +3,12 @@
   "_placeholders": "{player} {killer} {count} {advancement} {seconds} {by} {hour}",
   "categories": {
     "death_generic": {
-      "description": "Any death that doesn't match another category. Placeholders: {player}, {count}",
+      "description": "Any death that doesn't match another category. Placeholder: {player}",
       "available_value": false,
       "lines": [
         {
           "game": "BREAKING: {player} has died. Cause under investigation; the investigator isn't very enthusiastic.",
-          "tg": "🚨 BREAKING\n{player} has died (case #{count} in our records).\nCause: unknown.\nPrime suspect: haste."
+          "tg": "🚨 BREAKING\n{player} has died.\nCause: unknown.\nPrime suspect: haste."
         },
         {
           "game": "Impressive performance, {player}. Impressive in the way we don't say out loud.",
@@ -23,8 +23,8 @@
           "tg": "🎙️ Wildlife documentary: here we see {player}, a creature known for its lack of caution, choosing its own ending. A rare sight."
         },
         {
-          "game": "{player}'s death has been registered under number {count}. The paperwork still needs a stamp.",
-          "tg": "📄 Civil Registry: new death record for {player} (no. {count}).\nPlease visit spawn and collect your items... if any are left."
+          "game": "{player}'s death has been registered. The paperwork still needs a stamp.",
+          "tg": "📄 Civil Registry: new death record for {player}.\nPlease visit spawn and collect your items... if any are left."
         },
         {
           "game": "Try turning {player} off and on again.",
@@ -72,7 +72,7 @@
         },
         {
           "game": "{player}'s survival odds in that situation: zero point zero. Prediction confirmed.",
-          "tg": "📊 Stats: {player} has died {count} times.\nChance the next one is the last: low. The bot is an expert in pessimism."
+          "tg": "📊 Stats: {player} has died again.\nChance the next one is the last: low. The bot is an expert in pessimism."
         },
         {
           "game": "Student {player} is absent from life, present at spawn. Conduct: needs monitoring.",
@@ -92,7 +92,7 @@
         },
         {
           "game": "They say insanity is repeating the same thing and expecting different results. Welcome, {player}.",
-          "tg": "📜 The saying goes: “Insanity is doing the same thing over and over and expecting different results.” {player} tried again for attempt #{count}, and the results haven't changed."
+          "tg": "📜 The saying goes: “Insanity is doing the same thing over and over and expecting different results.” {player} tried again, and the results haven't changed."
         },
         {
           "game": "{player} died... again, how lovely.",
@@ -107,7 +107,7 @@
           "tg": "{player} did it again… it's become part of the server routine."
         },
         {
-          "game": "{player}'s death #{count}... the problem isn't the game, of course.",
+          "game": "{player}'s death... the problem isn't the game, of course.",
           "tg": "🪦 A minute of silence for {player}'s items, if any are even left."
         },
         {
@@ -183,7 +183,7 @@
       ]
     },
     "death_fall": {
-      "description": "Death by falling. Placeholders: {player}, {count}",
+      "description": "Death by falling. Placeholder: {player}",
       "available_value": false,
       "lines": [
         {
@@ -236,7 +236,7 @@
         },
         {
           "game": "{player} set a record for fastest arrival at the bottom.",
-          "tg": "🏆 New world record: fastest descent from top to bottom.\nRecord holder: {player}.\nPrize: death #{count}."
+          "tg": "🏆 New world record: fastest descent from top to bottom.\nRecord holder: {player}.\nPrize: another trip to spawn."
         },
         {
           "game": "Oh, {player}... we only wanted you to come down. We never said fly.",
@@ -264,7 +264,7 @@
         },
         {
           "game": "Flight time: two seconds. Regret time: until you respawn.",
-          "tg": "📉 Flight report for death #{count} of {player}:\nFlight time: two seconds.\nRegret time: until he's back at spawn."
+          "tg": "📉 Flight report for {player}:\nFlight time: two seconds.\nRegret time: until he's back at spawn."
         },
         {
           "game": "New theme park ride: “Free Fall.” Admission: all your items.",
@@ -295,7 +295,7 @@
           "tg": "The height was excellent, the landing needs some work."
         },
         {
-          "game": "Death #{count} for {player}. Gravity remains undefeated."
+          "game": "Another fall for {player}. Gravity remains undefeated."
         },
         {
           "game": "{player} flies like a brick, no offense."
@@ -344,7 +344,7 @@
       ]
     },
     "death_lava": {
-      "description": "Death by lava. Placeholders: {player}, {count}",
+      "description": "Death by lava. Placeholder: {player}",
       "available_value": false,
       "lines": [
         {
@@ -438,7 +438,7 @@
           "game": "{player} decided to try a skincare routine... volcanic."
         },
         {
-          "game": "Death #{count} for {player}, and the lava says hi."
+          "game": "Another death for {player}, and the lava says hi."
         },
         {
           "game": "{player}, not everything red is tea!"
@@ -466,7 +466,7 @@
       ]
     },
     "death_fire": {
-      "description": "Death by fire or burning. Placeholders: {player}, {count}",
+      "description": "Death by fire or burning. Placeholder: {player}",
       "available_value": false,
       "lines": [
         {
@@ -580,7 +580,7 @@
       ]
     },
     "death_drown": {
-      "description": "Death by drowning. Placeholders: {player}, {count}",
+      "description": "Death by drowning. Placeholder: {player}",
       "available_value": false,
       "lines": [
         {
@@ -694,7 +694,7 @@
       ]
     },
     "death_explosion": {
-      "description": "Creeper or TNT explosion. Placeholders: {player}, {count} ({killer} may be empty, so avoid it)",
+      "description": "Creeper or TNT explosion. Placeholder: {player} ({killer} may be empty, so avoid it)",
       "available_value": false,
       "lines": [
         {
@@ -788,7 +788,7 @@
           "game": "Press F for {player}, and for his items that flew away too."
         },
         {
-          "game": "{player}'s death #{count}. Booooom."
+          "game": "{player} met an explosion. Booooom."
         },
         {
           "game": "{player}, the creeper isn't coming over to invite you for coffee!"
@@ -816,7 +816,7 @@
       ]
     },
     "death_mob": {
-      "description": "Killed by a mob. Placeholders: {player}, {killer}, {count}. {killer} is the English name from the server log (e.g. Zombie)",
+      "description": "Killed by a mob. Placeholders: {player}, {killer}. {killer} is the English name from the server log (e.g. Zombie)",
       "available_value": false,
       "lines": [
         {
@@ -966,7 +966,7 @@
       ]
     },
     "death_pvp": {
-      "description": "Killed by another player. Placeholders: {player}, {killer}, {count}",
+      "description": "Killed by another player. Placeholders: {player}, {killer}",
       "available_value": false,
       "lines": [
         {
@@ -1104,7 +1104,7 @@
       ]
     },
     "death_void": {
-      "description": "Fell into the void. Placeholders: {player}, {count}",
+      "description": "Fell into the void. Placeholder: {player}",
       "available_value": false,
       "lines": [
         {
@@ -1218,7 +1218,7 @@
       ]
     },
     "death_starve": {
-      "description": "Death by starvation. Placeholders: {player}, {count}",
+      "description": "Death by starvation. Placeholder: {player}",
       "available_value": false,
       "lines": [
         {

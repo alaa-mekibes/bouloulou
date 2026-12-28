@@ -58,6 +58,13 @@ fi
 PROJECT_DIR="/root/bouloulou"
 mkdir -p "$PROJECT_DIR"
 
+# Validate and save credentials before changing language files or restarting.
+# Empty prompts keep existing settings; "-" clears the optional group ID.
+if ! python3 "$PROJECT_DIR/bot_config.py" configure "$PROJECT_DIR/.telegram.env"; then
+    echo "[-] Telegram configuration was not saved. Bot service was not restarted."
+    exit 1
+fi
+
 echo "[+] Cleaning old configuration files from $PROJECT_DIR..."
 rm -f "$PROJECT_DIR/responses.json"
 rm -f "$PROJECT_DIR/texts.json"
@@ -66,22 +73,7 @@ echo "[+] Copying new language files ($SELECTED_LANG) to $PROJECT_DIR..."
 cp "$SOURCE_LANG_DIR/responses.json" "$PROJECT_DIR/responses.json"
 cp "$SOURCE_LANG_DIR/texts.json" "$PROJECT_DIR/texts.json"
 
-# 4. Prompt for Telegram Bot Credentials (Token & Chat ID)
-echo "----------------------------------------"
-echo "[?] Please enter your Telegram Bot details:"
-echo "----------------------------------------"
-read -p "Enter Telegram Bot Token: " BOT_TOKEN
-read -p "Enter Telegram Chat ID: " CHAT_ID
-
-# Save credentials to a configuration file inside the project directory
-cat <<EOF > "$PROJECT_DIR/.telegram.env"
-BOT_TOKEN="$BOT_TOKEN"
-CHAT_ID="$CHAT_ID"
-EOF
-
-echo "[✓] Bot configuration saved successfully!"
-
-# 5. Setup Systemd Service using your exact template configuration
+# Setup Systemd Service using your exact template configuration
 BOT_SERVICE_PATH="/etc/systemd/system/bouloulou.service"
 
 echo "[+] Configuring systemd service (bouloulou.service)..."
