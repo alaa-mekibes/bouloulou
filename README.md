@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/bouloulou.png" alt="Bouloulou sheep logo" width="180">
+  <img src="docs/assets/bouloulou.png" alt="Bouloulou sheep logo" width="180">
 </p>
 
 <h1 align="center">Bouloulou</h1>

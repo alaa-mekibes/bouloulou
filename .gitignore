@@ -10,5 +10,7 @@
 /backup_players.json
 /backup.log
 /stats_history/
+/docs/superpowers/
+/.superpowers/
 __pycache__/
 *.pyc

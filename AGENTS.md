@@ -43,7 +43,7 @@ Bash manager + stdlib-only Python 3 Telegram bot around a Dockerized Minecraft s
 - After the owner has authorized commit and push, run the following on `main` with only the intended changes (replace `<version>` and the commit message). Push the commit before the annotated tag, then publish the release with the tracked notes:
 
   ```bash
-  git add AGENTS.md VERSION install.sh setup_server.sh README.md README.ar.md assets/bouloulou.png docs/releases/<version>.md
+  git add AGENTS.md VERSION install.sh setup_server.sh README.md README.ar.md docs/assets/bouloulou.png docs/releases/<version>.md
   git commit -m "chore: prepare <version> release"
   git tag -a <version> -m "Bouloulou <version>"
   git push origin main
