@@ -35,7 +35,7 @@ sudo apt install -y curl git python3
 Review the [installer](install.sh) before running it as root. On the server:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.2.3/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.3.0/install.sh | sudo bash
 sudo bll
 ```
 
@@ -58,7 +58,7 @@ In the menu, choose **5 → 1** to set up Minecraft. Allow **TCP 25565** in your
 | Set up the Telegram bot | Use **menu 4**. Have a BotFather token and channel chat ID ready. Optionally configure a group ID there; only verified group admins (or direct posts in the configured channel) can request or cancel Telegram backups. The bot may need group admin access to check membership. |
 | Filter fake players | Use **menu 8** to view, add, or remove exact names, prefixes, suffixes, and regex rules. Changes reload automatically. |
 | Back up or restore | Use **menu 3**. Backups require bot credentials and `7z` (`p7zip-full`); bot setup also schedules daily backups at 07:00. |
-| Update or roll back | Use **menu 7** to select a release tag. See [v1.2.3 notes](docs/releases/v1.2.3.md) or [releases](https://github.com/alaa-mekibes/bouloulou/releases). |
+| Update or roll back | Use **menu 7** to select a release tag. See [v1.3.0 notes](docs/releases/v1.3.0.md) or [releases](https://github.com/alaa-mekibes/bouloulou/releases). |
 | Change bot language | Choose English or Arabic during bot setup; templates are in [`language/`](language/). |
 
 **Before restoring:** a restore deletes and replaces `/root/minecraft`. Keep a separate copy of important world data. Offline/cracked mode disables Minecraft account authentication, so use it only if you understand the risk. Keep `.telegram.env` and your Telegram bot token private.
