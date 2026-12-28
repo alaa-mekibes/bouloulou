@@ -106,7 +106,7 @@ if [[ ! "$CONFIRM" =~ ^[Yy]$ ]]; then
 fi
 
 echo "[+] Checking out ${TARGET_TAG}..."
-if ! git checkout --detach "$TARGET_TAG"; then
+if ! git -c core.fileMode=false checkout --detach "$TARGET_TAG"; then
   echo "[-] Checkout failed. Restoring client-owned files from snapshot..."
   for f in "${PRESENT_FILES[@]}"; do cp -a "$SNAPSHOT_DIR/$f" "$f"; done
   exit 1
@@ -115,7 +115,7 @@ fi
 NEW_VERSION=$(cat VERSION 2>/dev/null || true)
 if [ "$NEW_VERSION" != "$TARGET_TAG" ]; then
   echo "[-] VERSION file (${NEW_VERSION:-missing}) does not match tag ${TARGET_TAG}. Rolling back."
-  git checkout --detach "$OLD_REF" >/dev/null 2>&1 || true
+  git -c core.fileMode=false checkout --detach "$OLD_REF" >/dev/null 2>&1 || true
   for f in "${PRESENT_FILES[@]}"; do cp -a "$SNAPSHOT_DIR/$f" "$f"; done
   exit 1
 fi
