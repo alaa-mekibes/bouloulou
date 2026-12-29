@@ -61,6 +61,73 @@ class TelegramBackupAuthTests(unittest.TestCase):
             bot.handle_tg({"message": message}, message)
         backup.assert_not_called()
 
+    def test_non_admin_is_denied_for_backup_and_cancel(self):
+        message = {"chat": {"id": GROUP}, "from": {"id": 42, "first_name": "Steve"},
+                   "text": "/backup", "date": 1_000_000}
+        lookup = mock.Mock(return_value={"ok": True, "result": {"status": "member"}})
+        self.assertFalse(tg_auth.can_control_backup(
+            {"message": message}, message, MAIN, GROUP, lookup))
+        lookup.assert_called_once_with(GROUP, 42)
+
+        bot = load_bot()
+        bot.EXTRA_CHAT = GROUP
+        bot.ALLOWED_CHATS.add(GROUP)
+        with mock.patch.object(bot.time, "time", return_value=1_000_000), \
+                mock.patch.object(bot, "tg_api", return_value={
+                    "ok": True, "result": {"status": "member"}}) as api, \
+                mock.patch.object(bot, "request_backup") as backup, \
+                mock.patch.object(bot, "cancel_backup") as cancel, \
+                mock.patch.object(bot, "tg_send") as send:
+            bot.handle_tg({"message": message}, message)
+            message["text"] = "/cancel"
+            bot.handle_tg({"message": message}, message)
+        self.assertEqual(api.call_count, 2)
+        backup.assert_not_called()
+        cancel.assert_not_called()
+        self.assertEqual(send.call_count, 2)
+
+    def test_anonymous_admin_is_denied_without_member_lookup(self):
+        message = {"chat": {"id": GROUP}, "sender_chat": {"id": GROUP},
+                   "from": {"id": 1087968824, "first_name": "Group"},
+                   "text": "/backup", "date": 1_000_000}
+        lookup = mock.Mock(return_value={"ok": True, "result": {"status": "administrator"}})
+        self.assertFalse(tg_auth.can_control_backup(
+            {"message": message}, message, MAIN, GROUP, lookup))
+        lookup.assert_not_called()
+
+        bot = load_bot()
+        bot.EXTRA_CHAT = GROUP
+        bot.ALLOWED_CHATS.add(GROUP)
+        with mock.patch.object(bot.time, "time", return_value=1_000_000), \
+                mock.patch.object(bot, "tg_api", return_value={
+                    "ok": True, "result": {"status": "administrator"}}) as api, \
+                mock.patch.object(bot, "request_backup") as backup, \
+                mock.patch.object(bot, "tg_send"):
+            bot.handle_tg({"message": message}, message)
+        api.assert_not_called()
+        backup.assert_not_called()
+
+    def test_wrong_chat_is_denied_without_member_lookup(self):
+        other = "-100999"
+        message = {"chat": {"id": other}, "from": {"id": 42, "first_name": "Steve"},
+                   "text": "/backup", "date": 1_000_000}
+        lookup = mock.Mock(return_value={"ok": True, "result": {"status": "creator"}})
+        self.assertFalse(tg_auth.can_control_backup(
+            {"message": message}, message, MAIN, GROUP, lookup))
+        self.assertFalse(tg_auth.can_control_backup(
+            {"channel_post": message}, message, MAIN, GROUP, lookup))
+        lookup.assert_not_called()
+
+        bot = load_bot()
+        bot.EXTRA_CHAT = GROUP
+        bot.ALLOWED_CHATS.add(GROUP)
+        with mock.patch.object(bot.time, "time", return_value=1_000_000), \
+                mock.patch.object(bot, "request_backup") as backup, \
+                mock.patch.object(bot, "tg_send") as send:
+            bot.handle_tg({"message": message}, message)
+        backup.assert_not_called()
+        send.assert_not_called()
+
     def test_bot_allows_verified_group_admin_for_backup_and_cancel(self):
         bot = load_bot()
         bot.EXTRA_CHAT = GROUP
