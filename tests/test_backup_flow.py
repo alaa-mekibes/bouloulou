@@ -3,6 +3,7 @@ import io
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -92,12 +93,14 @@ class BackupLockTests(unittest.TestCase):
         key.parent.mkdir(mode=0o700)
         key.write_text("fixture-key-for-tests\n")
         key.chmod(0o600)
+        shutil.copyfile(ROOT / "bot_config.py", tmp / "bot_config.py")
         script = tmp / "backup.sh"
         source = (ROOT / "backup.sh").read_text(encoding="utf-8")
         for original, replacement in (
             ("/root/minecraft", str(server)),
             ("/root/backups", str(tmp / "backups")),
             ("/root/bouloulou/.telegram.env", str(env_file)),
+            ("/root/bouloulou/bot_config.py", str(tmp / "bot_config.py")),
             ("/tmp/mc_backup.lock", str(tmp / "backup.lock")),
             ("/root/.config/bouloulou/backup.passphrase", str(key)),
         ):
@@ -138,6 +141,10 @@ class BackupServerStateTests(unittest.TestCase):
         self.key.chmod(0o600)
         self.bin = self.root / "bin"
         self.bin.mkdir()
+        shutil.copyfile(ROOT / "bot_config.py", self.root / "bot_config.py")
+        if os.name == "nt":
+            self.write_command("python3", "#!/bin/bash\nexec '" +
+                               shell_path(sys.executable) + "' \"$@\"\n")
         self.state = self.root / "state"
         self.calls = self.root / "docker.calls"
         self.env = os.environ.copy()
@@ -202,6 +209,7 @@ esac
             ("/root/minecraft", shell_path(self.server)),
             ("/root/backups", shell_path(self.root / "backups")),
             ("/root/bouloulou/.telegram.env", shell_path(self.root / ".telegram.env")),
+            ("/root/bouloulou/bot_config.py", shell_path(self.root / "bot_config.py")),
             ("/tmp/mc_backup.lock", shell_path(self.root / "backup.lock")),
             ("/root/.config/bouloulou/backup.passphrase", shell_path(self.key)),
         ):
@@ -268,6 +276,49 @@ esac
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("restart", result.stdout.lower())
         self.assertEqual(self.state.read_text(encoding="utf-8").strip(), "stopped")
+
+    def test_missing_or_invalid_keys_fail_before_server_stop(self):
+        env_file = self.root / ".telegram.env"
+        for content in ('CHAT_ID="-100111"\n',
+                        'BOT_TOKEN="invalid"\nCHAT_ID="-100111"\n',
+                        'BOT_TOKEN="123:dummy"\nCHAT_ID="bad"\n'):
+            with self.subTest(content=content):
+                env_file.write_text(content, encoding="utf-8")
+                if self.calls.exists():
+                    self.calls.unlink()
+                result = self.backup()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.docker_calls(), [])
+
+    def test_malicious_env_text_never_executes(self):
+        marker = self.root / "injected"
+        (self.root / ".telegram.env").write_text(
+            'BOT_TOKEN="123:dummy"\nCHAT_ID="-100111"\n'
+            f'UNRELATED=$(touch "{shell_path(marker)}")\n', encoding="utf-8"
+        )
+        result = self.backup()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(marker.exists())
+
+    def test_backup_output_does_not_expose_token_or_extra_env_values(self):
+        (self.root / ".telegram.env").write_text(
+            'BOT_TOKEN="123:dummy"\nCHAT_ID="-100111"\n'
+            'EXTRA="not-for-backup-123"\n', encoding="utf-8"
+        )
+        result = self.backup()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("123:dummy", result.stdout + result.stderr)
+        self.assertNotIn("not-for-backup-123", result.stdout + result.stderr)
+
+    def test_backup_config_does_not_print_extra_keys_or_token_to_logs(self):
+        (self.root / ".telegram.env").write_text(
+            'BOT_TOKEN="123:dummy"\nCHAT_ID="-100111"\n'
+            'EXTRA=$(echo LEAKED_EXTRA_KEY)\n', encoding="utf-8"
+        )
+        result = self.backup()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("123:dummy", result.stdout + result.stderr)
+        self.assertNotIn("LEAKED_EXTRA_KEY", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

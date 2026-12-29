@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 
-def load_env(path):
+def load_env(path, keys=None):
     try:
         lines = Path(path).read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
@@ -21,6 +21,8 @@ def load_env(path):
             continue
         key, value = line.split("=", 1)
         key = key.strip()
+        if keys is not None and key not in keys:
+            continue
         value = value.strip()
         if value.startswith('"') and value.endswith('"'):
             value = json.loads(value)
@@ -28,6 +30,17 @@ def load_env(path):
             value = value[1:-1]
         values[key] = value
     return values
+
+
+def backup_credentials(path):
+    values = load_env(path, {"BOT_TOKEN", "CHAT_ID"})
+    token = values.get("BOT_TOKEN", "")
+    chat_id = values.get("CHAT_ID", "")
+    if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token):
+        raise ValueError("Missing or invalid BOT_TOKEN")
+    if not re.fullmatch(r"-?[0-9]+", chat_id):
+        raise ValueError("Missing or invalid CHAT_ID")
+    return token, chat_id
 
 
 def configure(path, token=None, chat_id=None, group_chat_id=None):
@@ -72,12 +85,15 @@ def configure(path, token=None, chat_id=None, group_chat_id=None):
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
-    if len(args) != 2 or args[0] not in ("show-group", "set-group", "configure"):
-        print("Usage: bot_config.py show-group|set-group|configure ENV_PATH", file=sys.stderr)
+    if len(args) != 2 or args[0] not in ("show-group", "set-group", "configure", "backup-credentials"):
+        print("Usage: bot_config.py show-group|set-group|configure|backup-credentials ENV_PATH", file=sys.stderr)
         return 2
     operation, path = args
     try:
-        if operation == "show-group":
+        if operation == "backup-credentials":
+            token, chat_id = backup_credentials(path)
+            print(f"{token}\n{chat_id}")
+        elif operation == "show-group":
             print(load_env(path).get("GROUP_CHAT_ID") or "(none)")
         elif operation == "set-group":
             group = input("Group chat ID (blank keeps current, '-' clears): ").strip()

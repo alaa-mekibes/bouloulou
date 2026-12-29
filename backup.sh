@@ -30,8 +30,15 @@ if [ ! -s "$KEY_FILE" ] || [ -L "$KEY_FILE" ] ||
 fi
 umask 077
 
-# Load Telegram credentials
-source "$TG_ENV"
+# Read only the upload credentials; never execute environment file contents.
+credentials=$(python3 /root/bouloulou/bot_config.py backup-credentials "$TG_ENV") || exit 1
+if [[ "$credentials" != *$'\n'* ]]; then
+    echo "Invalid Telegram backup credentials."
+    exit 1
+fi
+BOT_TOKEN=${credentials%%$'\n'*}
+CHAT_ID=${credentials#*$'\n'}
+unset credentials
 
 tg_message() {
     curl -s --max-time 30 "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \

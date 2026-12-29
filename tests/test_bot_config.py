@@ -25,6 +25,18 @@ class BotConfigTests(unittest.TestCase):
             "GROUP_CHAT_ID": "-100222", "TG_ADMIN_IDS": "42,43",
         })
 
+    def test_backup_credentials_accepts_existing_quoted_format(self):
+        self.assertEqual(bot_config.backup_credentials(self.env),
+                         ("123:abc-DEF", "-100111"))
+
+    def test_backup_credentials_reject_missing_and_invalid_values(self):
+        for text in ('CHAT_ID="-100111"\n', 'BOT_TOKEN="invalid"\nCHAT_ID="-100111"\n',
+                     'BOT_TOKEN="123:abc-DEF"\nCHAT_ID="not-a-chat"\n'):
+            with self.subTest(text=text):
+                self.env.write_text(text, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    bot_config.backup_credentials(self.env)
+
     def test_blank_reconfiguration_keeps_credentials_and_group(self):
         result = bot_config.configure(self.env)
         self.assertEqual(result["BOT_TOKEN"], "123:abc-DEF")
@@ -87,6 +99,12 @@ class BotConfigTests(unittest.TestCase):
                 mock.patch("sys.stdout", io.StringIO()):
             self.assertEqual(bot_config.main(["configure", str(self.env)]), 0)
         self.assertEqual(bot_config.load_env(self.env)["BOT_TOKEN"], "123:abc-DEF")
+
+    def test_backup_config_does_not_print_extra_keys_or_token_to_logs(self):
+        output = io.StringIO()
+        with mock.patch("sys.stdout", output):
+            self.assertEqual(bot_config.backup_credentials(self.env), ("123:abc-DEF", "-100111"))
+        self.assertEqual(output.getvalue(), "")
 
 
 if __name__ == "__main__":
