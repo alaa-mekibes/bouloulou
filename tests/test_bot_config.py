@@ -95,10 +95,26 @@ class BotConfigTests(unittest.TestCase):
 
     def test_interactive_configure_keeps_credentials_when_blank(self):
         with mock.patch.object(bot_config.getpass, "getpass", return_value=""), \
-                mock.patch("builtins.input", side_effect=["", ""]), \
+                mock.patch("builtins.input", side_effect=[""]), \
                 mock.patch("sys.stdout", io.StringIO()):
             self.assertEqual(bot_config.main(["configure", str(self.env)]), 0)
-        self.assertEqual(bot_config.load_env(self.env)["BOT_TOKEN"], "123:abc-DEF")
+        saved = bot_config.load_env(self.env)
+        self.assertEqual(saved["BOT_TOKEN"], "123:abc-DEF")
+        self.assertEqual(saved["CHAT_ID"], "-100111")
+        self.assertEqual(saved["GROUP_CHAT_ID"], "-100222")
+
+    def test_interactive_configure_uses_single_chat_prompt_and_warns_backups(self):
+        prompts = []
+        def fake_input(prompt=""):
+            prompts.append(prompt)
+            return ""
+        with mock.patch.object(bot_config.getpass, "getpass", return_value=""), \
+                mock.patch("builtins.input", side_effect=fake_input), \
+                mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(bot_config.main(["configure", str(self.env)]), 0)
+        self.assertEqual(len(prompts), 1)
+        self.assertIn("backup", prompts[0].lower())
+        self.assertIn("chat", prompts[0].lower())
 
     def test_backup_config_does_not_print_extra_keys_or_token_to_logs(self):
         output = io.StringIO()

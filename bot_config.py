@@ -101,10 +101,17 @@ def main(argv=None):
             print("Group chat configuration saved.")
         else:
             token = getpass.getpass("Telegram bot token (blank keeps current): ").strip()
-            chat = input("Channel chat ID (blank keeps current): ").strip()
-            group = input("Group chat ID (blank keeps current, '-' clears): ").strip()
+            chat = input(
+                "Telegram chat ID for bot messages/backups (channel/group, '-' to clear group; blank keeps current): "
+            ).strip()
+            group = None
+            if chat == "-":
+                chat = None
+                group = ""
+            elif chat:
+                group = chat
             configure(path, token=token or None, chat_id=chat or None,
-                      group_chat_id=("" if group == "-" else group or None))
+                      group_chat_id=group)
             print("Telegram configuration saved.")
     except (OSError, ValueError, EOFError) as error:
         print(f"Telegram configuration not changed: {error}", file=sys.stderr)

@@ -109,6 +109,7 @@ mkdir -p "$PROJECT_DIR"
 
 # Validate and save credentials before changing language files or restarting.
 # Empty prompts keep existing settings; "-" clears the optional group ID.
+echo "[i] Backups and bot messages will be sent to the Telegram chat ID you provide."
 if ! python3 "$PROJECT_DIR/bot_config.py" configure "$PROJECT_DIR/.telegram.env"; then
     echo "[-] Telegram configuration was not saved. Bot service was not restarted."
     exit 1
