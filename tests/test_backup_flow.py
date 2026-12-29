@@ -136,6 +136,7 @@ class BackupServerStateTests(unittest.TestCase):
         self.env["TEST_CALLS"] = shell_path(self.calls)
         self.env["TEST_STOP_FAIL"] = "0"
         self.env["TEST_START_FAIL"] = "0"
+        self.env["TEST_SLEEPS"] = shell_path(self.root / "sleeps")
         self.write_command("docker", """#!/bin/bash
 case "$1" in
   inspect)
@@ -164,6 +165,7 @@ for arg in "$@"; do
   esac
 done
 """)
+        self.write_command("sleep", '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TEST_SLEEPS"\n')
         if os.name == "nt":
             self.write_command("flock", "#!/bin/sh\nexit 0\n")
         script = (ROOT / "backup.sh").read_text(encoding="utf-8")
@@ -182,13 +184,30 @@ done
         target.write_text(body, encoding="utf-8")
         target.chmod(0o755)
 
-    def backup(self, state="running", **options):
+    def backup(self, state="running", instant=True, **options):
         self.state.write_text(state, encoding="utf-8")
         self.env.update({key: str(value) for key, value in options.items()})
-        return run(["bash", shell_path(self.script), "--now"], self.root, env=self.env, timeout=20)
+        args = ["bash", shell_path(self.script)]
+        if instant:
+            args.append("--now")
+        return run(args, self.root, env=self.env, timeout=20)
 
     def docker_calls(self):
         return self.calls.read_text(encoding="utf-8").splitlines() if self.calls.exists() else []
+
+    def sleep_calls(self):
+        log = self.root / "sleeps"
+        return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+    def test_scheduled_warning_waits_exactly_900_seconds(self):
+        result = self.backup(instant=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.sleep_calls(), ["900"])
+
+    def test_instant_backup_skips_warning_wait(self):
+        result = self.backup()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.sleep_calls(), [])
 
     def test_running_server_is_restarted_once(self):
         result = self.backup()

@@ -91,7 +91,6 @@ else
 
     log "Waiting ${WARN_MINUTES} minutes..."
     sleep $(( WARN_MINUTES * 60 ))
-    sleep $(( 1 * 60 ))
     tg_message "🛑 <b>Backup started</b> - stopping the server now."
 fi
 
