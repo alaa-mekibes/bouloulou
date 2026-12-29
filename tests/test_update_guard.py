@@ -21,11 +21,11 @@ class UpdateGuardTests(unittest.TestCase):
         if not match:
             raise AssertionError("update.sh has no DIRTY guard line")
         cls.guard = shlex.split(match.group(1))
-        checkout = re.search(r"^if ! (.+?) checkout --detach \"\$TARGET_TAG\"; then$", source, re.M)
+        checkout = re.search(r"^if ! (.+?) checkout --detach \"\$TARGET_COMMIT\"; then$", source, re.M)
         if not checkout:
             raise AssertionError("update.sh has no checkout line")
         cls.checkout = shlex.split(checkout.group(1))
-        rollback = re.search(r"^\s+(.+?) checkout --detach \"\$OLD_REF\"", source, re.M)
+        rollback = re.search(r"^  if ! (.+?) checkout --detach \"\$OLD_COMMIT\"", source, re.M)
         if not rollback:
             raise AssertionError("update.sh has no rollback checkout line")
         cls.rollback = shlex.split(rollback.group(1))

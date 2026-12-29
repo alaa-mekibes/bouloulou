@@ -10,10 +10,12 @@ TARGET_DIR="/root/bouloulou"
 REPO_URL="https://github.com/alaa-mekibes/bouloulou.git"
 RELEASE_TAG="v1.3.1"
 
-echo "Installing Bouloulou $RELEASE_TAG to $TARGET_DIR..."
+if [ -e "$TARGET_DIR" ] || [ -L "$TARGET_DIR" ]; then
+    echo "Error: $TARGET_DIR already exists. Use menu 7 in bll to update; the installer will not replace an existing install." >&2
+    exit 1
+fi
 
-# Create target directory and get files
-mkdir -p "$TARGET_DIR"
+echo "Installing Bouloulou $RELEASE_TAG to $TARGET_DIR..."
 
 set -e   # stop on any error, so failures aren't reported as success
 
@@ -21,7 +23,6 @@ if [ -f "manager.sh" ]; then
     mkdir -p "$TARGET_DIR"
     cp -a ./. "$TARGET_DIR/"      # includes hidden files
 else
-    rm -rf "$TARGET_DIR"          # removes the directory itself, hidden files included
     git clone --branch "$RELEASE_TAG" "$REPO_URL" "$TARGET_DIR"
 fi
 
