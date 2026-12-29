@@ -41,19 +41,22 @@ CHAT_ID=${credentials#*$'\n'}
 unset credentials
 
 tg_message() {
-    curl -s --max-time 30 "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+    local response
+    response=$(curl -s --max-time 30 "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
         -d chat_id="$CHAT_ID" \
         -d parse_mode="HTML" \
-        --data-urlencode text="$1" > /dev/null || log "Failed to send Telegram message"
+        --data-urlencode text="$1") || return 1
+    grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' <<< "$response"
 }
 
 tg_file() {
-    local file="$1" caption="$2"
-    curl -s --max-time 900 \
+    local file="$1" caption="$2" response
+    response=$(curl -s --max-time 900 \
         -F chat_id="$CHAT_ID" \
         -F document=@"$file" \
         -F caption="$caption" \
-        "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" | grep -q '"ok":true'
+        "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument") || return 1
+    grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' <<< "$response"
 }
 
 # Prevent two instances from running at the same time
@@ -63,6 +66,8 @@ flock -n 9 || { log "Backup already running, aborting."; exit 1; }
 mkdir -p "$BACKUP_DIR"
 SNAP_DIR="$BACKUP_DIR/.snapshot"
 OUT_TMP=""
+LOCAL_PUBLISHED=false
+UPLOAD_FAILED_PART=""
 SERVER_WAS_RUNNING=false
 START_TIME=$(date +%s)
 
@@ -88,7 +93,20 @@ cleanup() {
     rm -rf "$SNAP_DIR"
     if [ -n "$OUT_TMP" ]; then rm -rf "$OUT_TMP"; fi
     if [ "$code" -ne 0 ]; then
-        tg_message "❌ <b>Minecraft backup FAILED</b>"$'\n'"Host: $(hostname)"$'\n'"Time: $(date '+%F %T')"$'\n'"Exit code: $code"$'\n'"Check: /root/backup.log"
+        if [ "$LOCAL_PUBLISHED" = true ]; then
+            log "Local backup saved: $OUT_DIR"
+            if [ -n "$UPLOAD_FAILED_PART" ]; then
+                log "Telegram delivery failed for part: $UPLOAD_FAILED_PART"
+                tg_message "⚠️ Local backup saved: $OUT_DIR. Telegram delivery failed for part: $UPLOAD_FAILED_PART" ||
+                    log "Failed to send Telegram failure notice."
+            else
+                log "Post-backup step failed; local copy remains."
+            fi
+        else
+            log "Local backup not created."
+            tg_message "❌ <b>Minecraft local backup failed</b>"$'\n'"Host: $(hostname)"$'\n'"Time: $(date '+%F %T')"$'\n'"Exit code: $code" ||
+                log "Failed to send Telegram failure notice."
+        fi
     fi
     trap - EXIT
     exit "$code"
@@ -100,15 +118,15 @@ trap 'exit 143' TERM
 # ----- Advance warning, then wait -----
 if [ "$INSTANT" = true ]; then
     log "Instant mode: skipping warning and wait."
-    tg_message "🚨 <b>Emergency backup started</b>"$'\n'$'\n'"🖥 Host: $(hostname)"$'\n'"🛑 The server is being STOPPED right now."
+    tg_message "🚨 <b>Emergency backup started</b>"$'\n'$'\n'"🖥 Host: $(hostname)"$'\n'"🛑 The server is being STOPPED right now." || log "Telegram warning could not be delivered."
 else
     BACKUP_AT=$(date -d "+${WARN_MINUTES} minutes" '+%H:%M')
     log "Sending advance warning. Backup starts at $BACKUP_AT."
-    tg_message "⚠️ <b>Minecraft backup scheduled</b>"$'\n'$'\n'"🖥 Host: $(hostname)"$'\n'"🕒 Backup starts in ${WARN_MINUTES} minutes (at ${BACKUP_AT})"$'\n'"🛑 The server will be STOPPED during the backup"$'\n'"👥 Please leave the server and save your progress."
+    tg_message "⚠️ <b>Minecraft backup scheduled</b>"$'\n'$'\n'"🖥 Host: $(hostname)"$'\n'"🕒 Backup starts in ${WARN_MINUTES} minutes (at ${BACKUP_AT})"$'\n'"🛑 The server will be STOPPED during the backup"$'\n'"👥 Please leave the server and save your progress." || log "Telegram warning could not be delivered."
 
     log "Waiting ${WARN_MINUTES} minutes..."
     sleep $(( WARN_MINUTES * 60 ))
-    tg_message "🛑 <b>Backup started</b> - stopping the server now."
+    tg_message "🛑 <b>Backup started</b> - stopping the server now." || log "Telegram start notice could not be delivered."
 fi
 
 # Reset the timer so total time excludes the waiting period
@@ -182,6 +200,7 @@ done
 # Publish the finished backup
 mv "$OUT_TMP" "$OUT_DIR"
 OUT_TMP=""
+LOCAL_PUBLISHED=true
 rm -rf "$SNAP_DIR"
 
 PARTS=$(ls -1 "$OUT_DIR" | wc -l)
@@ -207,7 +226,10 @@ INDEX=0
 for part in "$OUT_DIR"/*; do
     INDEX=$((INDEX + 1))
     log "Uploading part $INDEX/$PARTS..."
-    tg_file "$part" "Backup $DATE - part $INDEX/$PARTS" || { log "Upload failed for part $INDEX"; exit 1; }
+    tg_file "$part" "Backup $DATE - part $INDEX/$PARTS" || {
+        UPLOAD_FAILED_PART=$(basename "$part")
+        exit 1
+    }
 done
 
 # ----- Final report -----
@@ -217,6 +239,6 @@ DISK_USED=$(df -h / | awk 'NR==2{print $5}')
 MODE="Scheduled"
 [ "$INSTANT" = true ] && MODE="Emergency"
 
-tg_message "✅ <b>Minecraft backup completed</b>"$'\n'$'\n'"🖥 Host: $(hostname)"$'\n'"🔖 Mode: $MODE"$'\n'"📅 Date: $(date '+%F %T')"$'\n'"📦 Archive: $ARCHIVE_NAME.001 ..."$'\n'"💾 Size: $SIZE"$'\n'"🧩 Telegram parts: $PARTS"$'\n'"⏱ Server downtime: ${DOWNTIME}s"$'\n'"⌛ Total time: ${TOTAL}s"$'\n'"🗂 Local backups kept: $COUNT/$KEEP"$'\n'"💽 Disk free: $DISK_FREE (used $DISK_USED)"
+tg_message "✅ <b>Minecraft backup completed</b>"$'\n'$'\n'"🖥 Host: $(hostname)"$'\n'"🔖 Mode: $MODE"$'\n'"📅 Date: $(date '+%F %T')"$'\n'"📦 Archive: $ARCHIVE_NAME.001.gpg ..."$'\n'"💾 Size: $SIZE"$'\n'"🧩 Telegram parts: $PARTS"$'\n'"⏱ Server downtime: ${DOWNTIME}s"$'\n'"⌛ Total time: ${TOTAL}s"$'\n'"🗂 Local backups kept: $COUNT/$KEEP"$'\n'"💽 Disk free: $DISK_FREE (used $DISK_USED)" || log "Telegram completion notice could not be delivered; local backup remains at $OUT_DIR."
 
 log "Done."

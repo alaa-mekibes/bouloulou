@@ -320,6 +320,46 @@ esac
         self.assertNotIn("123:dummy", result.stdout + result.stderr)
         self.assertNotIn("LEAKED_EXTRA_KEY", result.stdout + result.stderr)
 
+    def test_http_200_telegram_ok_false_is_delivery_failure(self):
+        self.write_command("curl", '#!/bin/sh\necho \'{"ok":false}\'\n')
+        result = self.backup()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Telegram", result.stdout)
+        self.assertEqual(len(list((self.root / "backups").glob("minecraft_*/*.gpg"))), 1)
+
+    def test_failed_part_reports_local_backup_path_and_part(self):
+        self.write_command("curl", """#!/bin/bash
+case "$*" in
+  *sendDocument*) echo '{"ok":false}' ;;
+  *) echo '{"ok":true}' ;;
+esac
+""")
+        result = self.backup()
+        parts = list((self.root / "backups").glob("minecraft_*/*.gpg"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(len(parts), 1)
+        self.assertIn(shell_path(parts[0].parent), result.stdout)
+        self.assertIn(parts[0].name, result.stdout)
+
+    def test_archive_failure_reports_no_local_backup(self):
+        self.write_command("7z", "#!/bin/sh\nexit 1\n")
+        result = self.backup()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("local backup", result.stdout.lower())
+        self.assertEqual(list((self.root / "backups").glob("minecraft_*")), [])
+
+    def test_failed_status_message_does_not_relabel_local_copy(self):
+        self.write_command("curl", """#!/bin/bash
+case "$*" in
+  *sendDocument*) echo '{"ok":false}' ;;
+  *) echo '{"ok":true}' ;;
+esac
+""")
+        result = self.backup()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Local backup", result.stdout)
+        self.assertNotIn("Minecraft backup FAILED", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
