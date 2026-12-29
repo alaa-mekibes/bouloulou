@@ -63,14 +63,14 @@ case "$1" in
     cat "$TEST_STATE.restarts" 2>/dev/null || echo 0 ;;
   daemon-reload) exit 0 ;;
   restart)
-    if [ "$TEST_ROLLBACK_FAIL" = 1 ] && [ "$(cat "$TEST_REPO/VERSION")" = v1 ]; then
+    if [ "$TEST_ROLLBACK_FAIL" = 1 ] && [ "$(cat "$TEST_REPO/VERSION")" = v1.4.0 ]; then
       exit 1
     fi
-    if [ "$TEST_ROLLBACK_INACTIVE" = 1 ] && [ "$(cat "$TEST_REPO/VERSION")" = v1 ]; then
+    if [ "$TEST_ROLLBACK_INACTIVE" = 1 ] && [ "$(cat "$TEST_REPO/VERSION")" = v1.4.0 ]; then
       echo failed > "$TEST_STATE"
       exit 0
     fi
-    if [ "$TEST_INTERRUPT" = 1 ] && [ "$(cat "$TEST_REPO/VERSION")" = v2 ]; then
+    if [ "$TEST_INTERRUPT" = 1 ] && [ "$(cat "$TEST_REPO/VERSION")" = v1.4.1 ]; then
       kill -TERM "$PPID"
       exit 1
     fi
@@ -78,7 +78,7 @@ case "$1" in
       echo failed > "$TEST_STATE"
       exit 1
     fi
-    if [ "$TEST_RESTART_INACTIVE" = 1 ] && [ "$(cat "$TEST_REPO/VERSION")" = v2 ]; then
+    if [ "$TEST_RESTART_INACTIVE" = 1 ] && [ "$(cat "$TEST_REPO/VERSION")" = v1.4.1 ]; then
       echo failed > "$TEST_STATE"
       exit 0
     fi
@@ -101,9 +101,9 @@ esac
             "/.telegram.env\n/texts.json\n/responses.json\n/state.json\n/stats_history/\n",
             encoding="utf-8",
         )
-        self.commit_release("v1", "#!/bin/bash\necho old\n")
-        self.commit_release("v2", "#!/bin/bash\necho new\n")
-        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1")
+        self.commit_release("v1.4.0", "#!/bin/bash\necho old\n")
+        self.commit_release("v1.4.1", "#!/bin/bash\necho new\n")
+        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1.4.0")
         self.git("remote", "add", "origin", str(self.repo))
         self.files = {
             ".telegram.env": b"BOT_TOKEN=secret\n",
@@ -138,7 +138,7 @@ esac
         self.git("commit", "-qm", tag)
         self.git("tag", tag)
 
-    def update(self, target="v2"):
+    def update(self, target="v1.4.1"):
         result = run(["bash", shell_path(self.repo / "update.sh")], self.repo,
                      input=f"{target}\ny\n".encode(), env=self.env, text=False)
         result.stdout = result.stdout.decode(errors="replace")
@@ -152,14 +152,14 @@ esac
     def test_chmod_upgrade_keeps_user_files_and_survives_self_replacement(self):
         result = self.update()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v2"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.1"))
         self.assert_user_files_intact()
 
     def test_concurrent_client_file_change_is_not_overwritten(self):
         real_git = shell_path(shutil.which("git"))
         self.write_executable("git", f"""#!/bin/bash
 "{real_git}" "$@" || exit $?
-if [[ " $* " == *" checkout --detach "* ]] && [ "$(cat "$TEST_REPO/VERSION")" = v2 ]; then
+if [[ " $* " == *" checkout --detach "* ]] && [ "$(cat "$TEST_REPO/VERSION")" = v1.4.1 ]; then
   printf 'new client value\\n' > "$TEST_REPO/texts.json"
 fi
 """)
@@ -168,49 +168,58 @@ fi
         self.assertEqual((self.repo / "texts.json").read_bytes(), b"new client value\n")
 
     def test_syntax_error_is_refused_before_checkout(self):
-        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v2")
+        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1.4.1")
         (self.repo / "manager.sh").write_text("if then\n", encoding="utf-8")
         self.git("add", "manager.sh")
         self.git("commit", "-qm", "invalid shell")
         self.git("tag", "bad")
-        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1")
+        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1.4.0")
         result = self.update("bad")
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
         self.assert_user_files_intact()
 
     def test_python_syntax_error_is_refused_before_checkout(self):
-        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v2")
+        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1.4.1")
         (self.repo / "hello.py").write_text("def broken(:\n", encoding="utf-8")
         self.git("add", "hello.py")
         self.git("commit", "-qm", "invalid python")
         self.git("tag", "bad-python")
-        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1")
+        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1.4.0")
         result = self.update("bad-python")
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
         self.assert_user_files_intact()
 
     def test_failed_bot_restart_rolls_back(self):
-        self.env["TEST_FAIL_VERSION"] = "v2"
+        self.env["TEST_FAIL_VERSION"] = "v1.4.1"
         result = self.update()
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
+        self.assertEqual((self.root / "service").read_text().strip(), "active")
+        self.assert_user_files_intact()
+
+    def test_v140_updater_failed_restart_rolls_back(self):
+        self.assertEqual((self.repo / "VERSION").read_text(encoding="utf-8").strip(), "v1.4.0")
+        self.env["TEST_FAIL_VERSION"] = "v1.4.1"
+        result = self.update("v1.4.1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
         self.assertEqual((self.root / "service").read_text().strip(), "active")
         self.assert_user_files_intact()
 
     def test_rollback_service_failure_is_reported(self):
-        self.env["TEST_FAIL_VERSION"] = "v2"
+        self.env["TEST_FAIL_VERSION"] = "v1.4.1"
         self.env["TEST_ROLLBACK_FAIL"] = "1"
         result = self.update()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Rollback bot restart FAILED", result.stdout)
         self.assertIn("Recovery incomplete", result.stdout)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
         self.assert_user_files_intact()
 
     def test_unhealthy_rollback_is_reported(self):
-        self.env["TEST_FAIL_VERSION"] = "v2"
+        self.env["TEST_FAIL_VERSION"] = "v1.4.1"
         self.env["TEST_ROLLBACK_INACTIVE"] = "1"
         result = self.update()
         self.assertNotEqual(result.returncode, 0)
@@ -222,7 +231,7 @@ fi
         self.env["TEST_RESTART_BUMP"] = "1"
         result = self.update()
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
         self.assert_user_files_intact()
 
     def test_restart_count_reset_does_not_hide_new_crash(self):
@@ -230,14 +239,14 @@ fi
         self.env["TEST_RESTART_BUMP"] = "1"
         result = self.update()
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
         self.assert_user_files_intact()
 
     def test_bot_stops_after_successful_restart_and_rolls_back(self):
         self.env["TEST_RESTART_INACTIVE"] = "1"
         result = self.update()
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
         self.assert_user_files_intact()
 
     @unittest.skipUnless(os.name == "posix", "signal handling requires Linux")
@@ -245,32 +254,32 @@ fi
         self.env["TEST_INTERRUPT"] = "1"
         result = self.update()
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
         self.assert_user_files_intact()
 
     def test_target_cannot_claim_an_ignored_user_file(self):
         ignored = self.repo / "stats_history"
         ignored.mkdir()
         (ignored / "day.json").write_bytes(b"keep this")
-        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v2")
+        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1.4.1")
         (self.repo / ".gitignore").write_text("/.telegram.env\n/texts.json\n/responses.json\n/state.json\n", encoding="utf-8")
         (ignored / "day.json").write_text("release data\n", encoding="utf-8")
         self.git("add", ".gitignore", "stats_history/day.json")
         self.git("commit", "-qm", "claims ignored data")
         self.git("tag", "unsafe")
-        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1")
+        self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1.4.0")
         ignored.mkdir(exist_ok=True)
         (ignored / "day.json").write_bytes(b"keep this")
         result = self.update("unsafe")
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
         self.assertEqual((ignored / "day.json").read_bytes(), b"keep this")
 
     def test_tracked_content_edits_block_upgrade(self):
         (self.repo / "manager.sh").write_text("custom code\n", encoding="utf-8")
         result = self.update()
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
         self.assertEqual((self.repo / "manager.sh").read_text(), "custom code\n")
         self.assert_user_files_intact()
 
@@ -283,7 +292,7 @@ fi
         result = run(["bash", shell_path(path)], self.root, env=self.env)
         self.assertNotEqual(result.returncode, 0)
         self.assert_user_files_intact()
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
 
 
 if __name__ == "__main__":
