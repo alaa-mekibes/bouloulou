@@ -72,8 +72,8 @@ exit 1
         return [l for l in self.cron.read_text().splitlines() if l.strip()]
 
     def test_default_schedule_keeps_daily_backup_and_replaces_duplicates(self):
-        # language=1, schedule default (empty -> daily)
-        result = self.launch(["1", ""])
+        # language=1, bot autostart default, schedule default (empty -> daily)
+        result = self.launch(["1", "", ""])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         lines = self.cron_lines()
         backup_lines = [l for l in lines if "backup.sh" in l]
@@ -82,21 +82,21 @@ exit 1
         self.assertIn("* * * * * /usr/bin/other", lines)
 
     def test_weekly_schedule_replaces_existing_daily(self):
-        result = self.launch(["1", "2"])
+        result = self.launch(["1", "", "2"])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         backup_lines = [l for l in self.cron_lines() if "backup.sh" in l]
         self.assertEqual(len(backup_lines), 1)
         self.assertTrue(backup_lines[0].startswith("0 7 * * 0 "))
 
     def test_monthly_schedule_replaces_existing_daily(self):
-        result = self.launch(["1", "3"])
+        result = self.launch(["1", "", "3"])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         backup_lines = [l for l in self.cron_lines() if "backup.sh" in l]
         self.assertEqual(len(backup_lines), 1)
         self.assertTrue(backup_lines[0].startswith("0 7 1 * * "))
 
     def test_never_schedule_removes_existing_backup_job(self):
-        result = self.launch(["1", "4"])
+        result = self.launch(["1", "", "4"])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         backup_lines = [l for l in self.cron_lines() if "backup.sh" in l]
         self.assertEqual(backup_lines, [])

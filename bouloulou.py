@@ -264,36 +264,52 @@ def txt(key, **fields):
 
 
 # ---------- backup players (loaded from BACKUP_PLAYERS_FILE) ----------
-_backup_players = {"mtime": None, "data": []}
+_backup_players = {"mtime": None, "data": [], "allow_all": False, "configured": False}
 
 
-def get_backup_players():
-    """Names allowed to run !backup in game. Empty list = everyone (same as before).
-    The file is re-read when it changes; an invalid file keeps the last good list."""
+def get_backup_players_policy():
+    """Return who may run !backup: {'players', 'allow_all', 'configured'}.
+    Legacy files without 'configured' keep the old allow-everyone behavior;
+    setup-created files explicitly choose a list or allow-everyone."""
     with TEXTS_LOCK:
         if not os.path.exists(BACKUP_PLAYERS_FILE):
             try:
-                save_json(BACKUP_PLAYERS_FILE, {"backup_players": []})
+                save_json(BACKUP_PLAYERS_FILE, {"backup_players": [], "configured": True, "allow_all": False})
             except Exception as e:
                 log(f"Could not create {BACKUP_PLAYERS_FILE}: {e}")
         try:
             mtime = os.path.getmtime(BACKUP_PLAYERS_FILE)
         except OSError:
-            return list(_backup_players["data"])
-        if mtime == _backup_players["mtime"]:
-            return list(_backup_players["data"])
-        _backup_players["mtime"] = mtime
-        try:
-            with open(BACKUP_PLAYERS_FILE, encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, dict):
-                data = data.get("backup_players", [])
-            if not isinstance(data, list):
-                raise ValueError("backup_players must be a list")
-            _backup_players["data"] = [str(x) for x in data]
-        except Exception as e:
-            log(f"Backup players file invalid, keeping previous list: {e}")
-        return list(_backup_players["data"])
+            pass
+        else:
+            if mtime != _backup_players["mtime"]:
+                _backup_players["mtime"] = mtime
+                try:
+                    with open(BACKUP_PLAYERS_FILE, encoding="utf-8") as f:
+                        data = json.load(f)
+                    if isinstance(data, list):
+                        data = {"backup_players": data}
+                    if not isinstance(data, dict):
+                        raise ValueError("backup policy must be an object")
+                    players = data.get("backup_players", [])
+                    if not isinstance(players, list):
+                        raise ValueError("backup_players must be a list")
+                    configured = bool(data.get("configured", False))
+                    allow_all = bool(data.get("allow_all", not configured))
+                    _backup_players["data"] = [str(x) for x in players]
+                    _backup_players["configured"] = configured
+                    _backup_players["allow_all"] = allow_all
+                except Exception as e:
+                    log(f"Backup players file invalid, keeping previous policy: {e}")
+        return {
+            "players": list(_backup_players["data"]),
+            "allow_all": _backup_players["allow_all"],
+            "configured": _backup_players["configured"],
+        }
+
+
+def get_backup_players():
+    return get_backup_players_policy()["players"]
 
 
 # ---------- persistent state ----------
@@ -975,8 +991,8 @@ def handle_chat_command(player, text):
         for n, line in enumerate(txt_raw("help.game") or []):
             game_say(line, help_colors[n] if n < len(help_colors) else "green")
     elif cmd == "!backup":
-        backup_players = get_backup_players()
-        if backup_players and player not in backup_players:
+        policy = get_backup_players_policy()
+        if not policy["allow_all"] and player not in policy["players"]:
             announce("backup_denied", player=player)
             return
         status = request_backup(player)

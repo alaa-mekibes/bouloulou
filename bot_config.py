@@ -83,8 +83,56 @@ def configure(path, token=None, chat_id=None, group_chat_id=None):
     return values
 
 
+def configure_backup_policy(path, choice, names=""):
+    """Atomically save who may run !backup in game.
+
+    Legacy files without 'configured' are treated as allow-all for compatibility;
+    setup always writes an explicit policy so new installs never allow everyone by default.
+    """
+    if choice not in ("players", "everyone", "none"):
+        raise ValueError("Invalid backup policy")
+    if choice == "everyone":
+        data = {"backup_players": [], "configured": True, "allow_all": True}
+    else:
+        players = []
+        if choice == "players":
+            for entry in (names or "").split(","):
+                player = entry.strip()
+                if not player:
+                    continue
+                if not re.fullmatch(r"[^\s,\"'\\]{1,32}", player):
+                    raise ValueError("Invalid Minecraft username")
+                if player not in players:
+                    players.append(player)
+        data = {"backup_players": players, "configured": True, "allow_all": False}
+
+    destination = Path(path)
+    temporary = None
+    try:
+        fd, temporary = tempfile.mkstemp(prefix=".backup_players.", dir=destination.parent)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
+            json.dump(data, output, indent=2)
+            output.write("\n")
+        os.replace(temporary, destination)
+    finally:
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
+    return data
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if len(args) >= 2 and args[0] == "backup-policy":
+        if len(args) not in (3, 4):
+            print("Usage: bot_config.py backup-policy POLICY_PATH players|everyone|none [NAMES]", file=sys.stderr)
+            return 2
+        try:
+            configure_backup_policy(args[1], args[2], args[3] if len(args) == 4 else "")
+        except (OSError, ValueError) as error:
+            print(f"Backup policy not changed: {error}", file=sys.stderr)
+            return 1
+        return 0
     if len(args) != 2 or args[0] not in ("show-group", "set-group", "configure", "backup-credentials"):
         print("Usage: bot_config.py show-group|set-group|configure|backup-credentials ENV_PATH", file=sys.stderr)
         return 2

@@ -56,7 +56,8 @@ manage_backup_players() {
     # Ensure file exists
     if [ ! -f "$BACKUP_PLAYERS_FILE" ]; then
         mkdir -p "$BOT_DIR"
-        echo '{"backup_players": []}' > "$BACKUP_PLAYERS_FILE"
+        echo '{"backup_players": [], "configured": true, "allow_all": false}' > "$BACKUP_PLAYERS_FILE"
+        chmod 600 "$BACKUP_PLAYERS_FILE"
     fi
 
     while true; do
@@ -73,21 +74,28 @@ import json
 try:
     with open("'$BACKUP_PLAYERS_FILE'", "r") as f:
         data = json.load(f)
-        players = data.get("backup_players", [])
-        if not players:
-            print(" (No players authorized yet - everyone can backup or list is empty)")
-        else:
-            for idx, p in enumerate(players, 1):
-                print(f" {idx}) {p}")
+    players = data.get("backup_players", [])
+    configured = data.get("configured", False)
+    allow_all = bool(data.get("allow_all", not configured))
+    if allow_all:
+        print(" (Everyone can run !backup in-game)")
+    else:
+        print(" (Only the players below can run !backup in-game)")
+    if not players:
+        print(" (No players in the list)")
+    else:
+        for idx, p in enumerate(players, 1):
+            print(f" {idx}) {p}")
 except Exception as e:
     print(f"[-] Error reading file: {e}")
 '
         echo "--------------------------------------------------"
         echo "1) Add a Player"
         echo "2) Remove a Player"
-        echo "3) Back to Main Menu"
+        echo "3) Set everyone / nobody"
+        echo "4) Back to Main Menu"
         echo "--------------------------------------------------"
-        read -p "Select choice [1-3]: " BP_CHOICE
+        read -p "Select choice [1-4]: " BP_CHOICE
 
         case $BP_CHOICE in
             1)
@@ -140,7 +148,17 @@ except Exception as e:
                 fi
                 pause
                 ;;
-            3|*) break ;;
+            3)
+                echo "1) Everyone in-game"
+                echo "2) Nobody in-game (console/Telegram still work)"
+                read -p "Select choice [1-2]: " BP_MODE
+                case "$BP_MODE" in
+                    1) python3 "$BOT_DIR/bot_config.py" backup-policy "$BACKUP_PLAYERS_FILE" everyone ;;
+                    2) python3 "$BOT_DIR/bot_config.py" backup-policy "$BACKUP_PLAYERS_FILE" none ;;
+                esac
+                pause
+                ;;
+            4|*) break ;;
         esac
     done
 }

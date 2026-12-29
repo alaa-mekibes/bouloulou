@@ -204,3 +204,28 @@ else
         echo "[✓] Automatic backup disabled. Existing backup cron jobs removed."
     fi
 fi
+
+# 7. In-game !backup permissions (default: restricted, never silently allow everyone)
+echo "=================================================="
+echo "           In-Game !backup Permissions"
+echo "=================================================="
+echo "1) Only listed players (default; blank = nobody in-game)"
+echo "2) Everyone in-game"
+echo "3) Nobody in-game"
+echo "--------------------------------------------------"
+read -p "Who may run !backup in Minecraft? [1-3, default 1]: " BACKUP_POLICY_CHOICE
+BACKUP_PLAYER_NAMES=""
+case "${BACKUP_POLICY_CHOICE:-1}" in
+    2) BACKUP_POLICY_ARG="everyone" ;;
+    3) BACKUP_POLICY_ARG="none" ;;
+    *)
+        BACKUP_POLICY_ARG="players"
+        read -p "Minecraft usernames allowed to run !backup (comma-separated, blank = none): " BACKUP_PLAYER_NAMES
+        ;;
+esac
+if ! python3 "$PROJECT_DIR/bot_config.py" backup-policy "$PROJECT_DIR/backup_players.json" \
+    "$BACKUP_POLICY_ARG" "${BACKUP_PLAYER_NAMES:-}"; then
+    echo "[-] Could not save !backup permissions."
+    exit 1
+fi
+echo "[✓] In-game !backup permissions saved."

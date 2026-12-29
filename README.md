@@ -55,9 +55,10 @@ In the menu, choose **5 → 1** to set up Minecraft. Allow **TCP 25565** in your
 | Task | Where to start |
 | --- | --- |
 | Manage the server | Run `sudo bll`; use **menu 1** for power and logs, **menu 2** for the console. |
-| Set up the Telegram bot | Use **menu 4**. Have a BotFather token and channel chat ID ready. Optionally configure a group ID there; only verified group admins (or direct posts in the configured channel) can request or cancel Telegram backups. The bot may need group admin access to check membership. |
+| Set up the Telegram bot | Use **menu 4**. Have a BotFather token and one channel/group chat ID ready (used for both bot messages and backups). Only verified group admins (or direct posts in the configured channel) can request or cancel Telegram backups. The bot may need group admin access to check membership. Bot and server setup also ask whether to start automatically on boot. |
+| Manage in-game `!backup` | Bot setup asks who may run `!backup`; new installs are restricted by default, never open to everyone silently. Use **menu 6** later to add/remove named players or choose everyone/nobody. Telegram backup authorization is checked separately. |
 | Filter fake players | Use **menu 8** to view, add, or remove exact names, prefixes, suffixes, and regex rules. Changes reload automatically. |
-| Back up or restore | Use **menu 3**. Bot setup installs `p7zip-full` and `gnupg`, provisions an encryption key, and schedules daily backups at 07:00. Each split 7z part is encrypted before it is stored in `/root/backups` or sent to Telegram. |
+| Back up or restore | Use **menu 3**. Bot setup installs `p7zip-full` and `gnupg`, provisions an encryption key, and asks for a daily/weekly/monthly/never backup schedule. Each split 7z part is encrypted before it is stored in `/root/backups` or sent to Telegram. |
 | Update or roll back | Use **menu 7** to select a release tag. See [v1.4.0 notes](docs/releases/v1.4.0.md) or [releases](https://github.com/alaa-mekibes/bouloulou/releases). |
 | Change bot language | Choose English or Arabic during bot setup; templates are in [`language/`](language/). |
 

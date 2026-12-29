@@ -1,3 +1,4 @@
+import json
 import os
 import stat
 import sys
@@ -121,6 +122,26 @@ class BotConfigTests(unittest.TestCase):
         with mock.patch("sys.stdout", output):
             self.assertEqual(bot_config.backup_credentials(self.env), ("123:abc-DEF", "-100111"))
         self.assertEqual(output.getvalue(), "")
+
+    def test_configure_backup_policy_restricts_by_default(self):
+        path = Path(self.temp.name) / "backup_players.json"
+        self.assertEqual(bot_config.main(["backup-policy", str(path), "players", "alex, sam, alex"]), 0)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")),
+                         {"backup_players": ["alex", "sam"], "configured": True, "allow_all": False})
+
+    def test_configure_backup_policy_supports_everyone_and_none(self):
+        path = Path(self.temp.name) / "backup_players.json"
+        self.assertEqual(bot_config.main(["backup-policy", str(path), "everyone"]), 0)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")),
+                         {"backup_players": [], "configured": True, "allow_all": True})
+        self.assertEqual(bot_config.main(["backup-policy", str(path), "none"]), 0)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")),
+                         {"backup_players": [], "configured": True, "allow_all": False})
+
+    def test_configure_backup_policy_rejects_invalid_names(self):
+        path = Path(self.temp.name) / "backup_players.json"
+        self.assertEqual(bot_config.main(["backup-policy", str(path), "players", "bad name"]), 1)
+        self.assertFalse(path.exists())
 
 
 if __name__ == "__main__":
