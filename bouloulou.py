@@ -36,7 +36,7 @@ TG_ENV = f"{BASE_DIR}/.telegram.env"
 BACKUP_CMD = [f"{BASE_DIR}/backup.sh", "--now"]
 BACKUP_DIR = "/root/backups"
 BACKUP_LOG = f"{BASE_DIR}/backup.log"
-LOCK_FILE = "/tmp/bouloulou_backup.lock"
+LOCK_FILE = "/tmp/mc_backup.lock"
 BACKUP_COUNTDOWN = 60          # seconds of warning when players are online
 FRIENDS = []   # if ALL of them are online, deaths/advancements skip Telegram
 SMART_TG_PREFIXES = ("death_", "advancement", "join", "leave")  # categories that follow the rule above ["death_", "advancement", "join", "leave"]
@@ -658,15 +658,20 @@ def cancel_backup(who):
 def backup_worker(who):
     global countdown_active
     try:
-        if get_online():
+        online = get_online()
+        if online:
             announce("backup_countdown", player=who, seconds=BACKUP_COUNTDOWN)
             if cancel_event.wait(BACKUP_COUNTDOWN):
                 announce("backup_cancelled", player=cancel_by or txt("fallback.someone"))
                 return
-            announce("backup_start", player=who)
             time.sleep(2)
         else:
             tg_send(txt("backup.no_players_tg", player=who))
+        if backup_running():
+            log("Backup already running; skipping bot launch")
+            return
+        if online:
+            announce("backup_start", player=who)
         logf = open(BACKUP_LOG, "a")
         subprocess.Popen(BACKUP_CMD, stdout=logf, stderr=logf, start_new_session=True)
     except Exception as e:
