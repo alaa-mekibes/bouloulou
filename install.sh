@@ -8,7 +8,7 @@ fi
 
 TARGET_DIR="/root/bouloulou"
 REPO_URL="https://github.com/alaa-mekibes/bouloulou.git"
-RELEASE_TAG="v1.3.1"
+RELEASE_TAG="v1.4.0"
 
 if [ -e "$TARGET_DIR" ] || [ -L "$TARGET_DIR" ]; then
     echo "Error: $TARGET_DIR already exists. Use menu 7 in bll to update; the installer will not replace an existing install." >&2
