@@ -5,11 +5,15 @@ import types
 from pathlib import Path
 from unittest import mock
 
+BOT_DIR = Path(__file__).resolve().parents[1] / "bot"
+if str(BOT_DIR) not in sys.path:
+    sys.path.insert(0, str(BOT_DIR))
+
 import bot_config
 
 
 def load_bot():
-    path = Path(__file__).resolve().parents[1] / "bouloulou.py"
+    path = BOT_DIR / "bouloulou.py"
     spec = importlib.util.spec_from_file_location("bouloulou_test_instance", path)
     module = importlib.util.module_from_spec(spec)
     with mock.patch.object(bot_config, "load_env", return_value={

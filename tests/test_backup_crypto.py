@@ -85,7 +85,7 @@ class RealCryptoTests(BackupServerStateTests):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         archive = next((self.root / "backups").glob("minecraft_*/*.7z.001.gpg"))
         (self.server / "data" / "server.properties").write_text("changed\n")
-        source = (ROOT / "restore_backup.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "restore_backup.sh").read_text(encoding="utf-8")
         for old, new in (
             ("/root/minecraft", str(self.server)),
             ("/root/backups", str(self.root / "backups")),
@@ -106,7 +106,7 @@ class RealCryptoTests(BackupServerStateTests):
         archive = next((self.root / "backups").glob("minecraft_*/*.7z.001.gpg"))
         (self.server / "original-world").write_bytes(b"unchanged")
         self.key.write_text("wrong-passphrase\n")
-        source = (ROOT / "restore_backup.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "restore_backup.sh").read_text(encoding="utf-8")
         for old, new in (
             ("/root/minecraft", str(self.server)),
             ("/root/backups", str(self.root / "backups")),

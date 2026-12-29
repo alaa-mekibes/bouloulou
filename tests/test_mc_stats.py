@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests import bot_harness  # noqa: F401
 import mc_stats
 
 

@@ -19,7 +19,7 @@ echo "Installing Bouloulou $RELEASE_TAG to $TARGET_DIR..."
 
 set -e   # stop on any error, so failures aren't reported as success
 
-if [ -f "manager.sh" ]; then
+if [ -f "scripts/manager.sh" ]; then
     mkdir -p "$TARGET_DIR"
     cp -a ./. "$TARGET_DIR/"      # includes hidden files
 else
@@ -34,14 +34,14 @@ if [ "$INSTALLED_VERSION" != "$RELEASE_TAG" ]; then
 fi
 
 # Make scripts executable
-chmod +x "$TARGET_DIR/manager.sh"
-chmod +x "$TARGET_DIR/update.sh"
+chmod +x "$TARGET_DIR/scripts/manager.sh"
+chmod +x "$TARGET_DIR/scripts/update.sh"
 
 # Create the global 'bll' command
 cat << 'EOF' > /usr/local/bin/bll
 #!/bin/bash
 cd /root/bouloulou
-exec ./manager.sh "$@"
+exec ./scripts/manager.sh "$@"
 EOF
 
 chmod +x /usr/local/bin/bll

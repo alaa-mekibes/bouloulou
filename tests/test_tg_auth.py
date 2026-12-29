@@ -1,6 +1,7 @@
 import unittest
 from unittest import mock
 
+from tests import bot_harness  # noqa: F401
 import tg_auth
 from tests.bot_harness import load_bot
 

@@ -18,16 +18,19 @@ class BackupScheduleSetupTests(unittest.TestCase):
         lang.mkdir(parents=True)
         (lang / "texts.json").write_text("{}")
         (lang / "responses.json").write_text("{}")
-        (self.project / "backup.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+        scripts_dir = self.project / "scripts"
+        scripts_dir.mkdir()
+        (scripts_dir / "backup.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
         self.key_dir = self.root / "keys"
         self.key = self.key_dir / "backup.passphrase"
         self.calls = self.root / "calls"
         self.cron = self.root / "crontab"
         self.cron.write_text(
             f"0 7 * * * /bin/bash {shell_path(self.project)}/backup.sh >> /var/log/backup.log 2>&1\n"
+            f"0 7 * * * /bin/bash {shell_path(scripts_dir)}/backup.sh >> /var/log/backup.log 2>&1\n"
             "* * * * * /usr/bin/other\n"
         )
-        source = (ROOT / "setup_bot.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "setup_bot.sh").read_text(encoding="utf-8")
         source = source.replace('if [ "$EUID" -ne 0 ]; then', 'if false; then')
         source = source.replace("/root/bouloulou", shell_path(self.project))
         source = source.replace("/root/.config/bouloulou/backup.passphrase", shell_path(self.key))

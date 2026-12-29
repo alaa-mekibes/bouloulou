@@ -16,7 +16,7 @@ def git(args, cwd):
 class UpdateGuardTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = (ROOT / "update.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "update.sh").read_text(encoding="utf-8")
         match = re.search(r"^DIRTY=\$\((.+?)\)\s*$", source, re.M)
         if not match:
             raise AssertionError("update.sh has no DIRTY guard line")

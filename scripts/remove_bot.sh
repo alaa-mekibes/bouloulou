@@ -34,12 +34,13 @@ fi
 # 2. Remove Cron Job for backups
 echo "[+] Removing backup cron job..."
 
-BACKUP_SCRIPT="/root/bouloulou/backup.sh"
+BACKUP_SCRIPT="/root/bouloulou/scripts/backup.sh"
+LEGACY_BACKUP_SCRIPT="/root/bouloulou/backup.sh"
 CURRENT_CRONTAB="$(crontab -l 2>/dev/null || true)"
 
-if echo "$CURRENT_CRONTAB" | grep -Fq "$BACKUP_SCRIPT"; then
+if echo "$CURRENT_CRONTAB" | grep -Fq -e "$BACKUP_SCRIPT" -e "$LEGACY_BACKUP_SCRIPT"; then
     printf '%s\n' "$CURRENT_CRONTAB" \
-        | grep -Fv "$BACKUP_SCRIPT" \
+        | grep -Fv -e "$BACKUP_SCRIPT" -e "$LEGACY_BACKUP_SCRIPT" \
         | crontab -
 
     echo "[✓] Backup cron job removed successfully."

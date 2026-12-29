@@ -18,7 +18,7 @@ class MinecraftAutostartSetupTests(unittest.TestCase):
         (self.project / "setup_docker.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
         self.mc = self.root / "minecraft"
         self.calls = self.root / "calls"
-        source = (ROOT / "setup_server.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "setup_server.sh").read_text(encoding="utf-8")
         source = source.replace('if [ "$EUID" -ne 0 ]; then', 'if false; then')
         source = source.replace("/root/bouloulou/setup_docker.sh", shell_path(self.project / "setup_docker.sh"))
         source = source.replace("./setup_docker.sh", shell_path(self.project / "setup_docker.sh"))
@@ -80,7 +80,7 @@ class BotAutostartSetupTests(unittest.TestCase):
         self.calls = self.root / "calls"
         self.cron = self.root / "crontab"
         self.cron.write_text("")
-        source = (ROOT / "setup_bot.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "setup_bot.sh").read_text(encoding="utf-8")
         source = source.replace('if [ "$EUID" -ne 0 ]; then', 'if false; then')
         source = source.replace("/root/bouloulou", shell_path(self.project))
         source = source.replace("/root/.config/bouloulou/backup.passphrase", shell_path(self.key))

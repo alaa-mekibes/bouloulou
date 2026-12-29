@@ -95,12 +95,12 @@ class BackupLockTests(unittest.TestCase):
         key.chmod(0o600)
         shutil.copyfile(ROOT / "bot_config.py", tmp / "bot_config.py")
         script = tmp / "backup.sh"
-        source = (ROOT / "backup.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "backup.sh").read_text(encoding="utf-8")
         for original, replacement in (
             ("/root/minecraft", str(server)),
             ("/root/backups", str(tmp / "backups")),
             ("/root/bouloulou/.telegram.env", str(env_file)),
-            ("/root/bouloulou/bot_config.py", str(tmp / "bot_config.py")),
+            ("/root/bouloulou/bot/bot_config.py", str(tmp / "bot_config.py")),
             ("/tmp/mc_backup.lock", str(tmp / "backup.lock")),
             ("/root/.config/bouloulou/backup.passphrase", str(key)),
         ):
@@ -141,7 +141,7 @@ class BackupServerStateTests(unittest.TestCase):
         self.key.chmod(0o600)
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        shutil.copyfile(ROOT / "bot_config.py", self.root / "bot_config.py")
+        shutil.copyfile(ROOT / "bot" / "bot_config.py", self.root / "bot_config.py")
         if os.name == "nt":
             self.write_command("python3", "#!/bin/bash\nexec '" +
                                shell_path(sys.executable) + "' \"$@\"\n")
@@ -204,12 +204,12 @@ case "$3" in
   *) echo 700 ;;
 esac
 """)
-        script = (ROOT / "backup.sh").read_text(encoding="utf-8")
+        script = (ROOT / "scripts" / "backup.sh").read_text(encoding="utf-8")
         for original, replacement in (
             ("/root/minecraft", shell_path(self.server)),
             ("/root/backups", shell_path(self.root / "backups")),
             ("/root/bouloulou/.telegram.env", shell_path(self.root / ".telegram.env")),
-            ("/root/bouloulou/bot_config.py", shell_path(self.root / "bot_config.py")),
+            ("/root/bouloulou/bot/bot_config.py", shell_path(self.root / "bot_config.py")),
             ("/tmp/mc_backup.lock", shell_path(self.root / "backup.lock")),
             ("/root/.config/bouloulou/backup.passphrase", shell_path(self.key)),
         ):

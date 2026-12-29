@@ -9,10 +9,11 @@ fi
 echo "[+] Starting project setup..."
 
 # 1. Run setup_docker.sh if it exists
-if [ -f "./setup_docker.sh" ]; then
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [ -f "$SCRIPT_DIR/setup_docker.sh" ]; then
     echo "[+] Running setup_docker.sh..."
-    chmod +x /root/bouloulou/setup_docker.sh
-    ./setup_docker.sh
+    chmod +x "$SCRIPT_DIR/setup_docker.sh"
+    "$SCRIPT_DIR/setup_docker.sh"
 else
     echo "[i] setup_docker.sh not found, skipping..."
 fi

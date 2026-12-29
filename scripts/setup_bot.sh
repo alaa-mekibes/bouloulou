@@ -110,7 +110,7 @@ mkdir -p "$PROJECT_DIR"
 # Validate and save credentials before changing language files or restarting.
 # Empty prompts keep existing settings; "-" clears the optional group ID.
 echo "[i] Backups and bot messages will be sent to the Telegram chat ID you provide."
-if ! python3 "$PROJECT_DIR/bot_config.py" configure "$PROJECT_DIR/.telegram.env"; then
+if ! python3 "$PROJECT_DIR/bot/bot_config.py" configure "$PROJECT_DIR/.telegram.env"; then
     echo "[-] Telegram configuration was not saved. Bot service was not restarted."
     exit 1
 fi
@@ -135,7 +135,8 @@ After=network-online.target docker.service
 Wants=network-online.target
 
 [Service]
-ExecStart=/usr/bin/python3 -u $PROJECT_DIR/bouloulou.py
+WorkingDirectory=$PROJECT_DIR
+ExecStart=/usr/bin/python3 -u $PROJECT_DIR/bot/bouloulou.py
 Restart=always
 RestartSec=1
 KillMode=process
@@ -177,7 +178,7 @@ echo "4) Never (disable automatic backup)"
 echo "--------------------------------------------------"
 read -p "Select backup schedule [1-4, default 1]: " SCHEDULE_CHOICE
 
-BACKUP_SCRIPT="/root/bouloulou/backup.sh"
+BACKUP_SCRIPT="/root/bouloulou/scripts/backup.sh"
 case "${SCHEDULE_CHOICE:-1}" in
     2) CRON_SCHEDULE="0 7 * * 0"; SCHEDULE_LABEL="Weekly (Sunday 07:00 AM)" ;;
     3) CRON_SCHEDULE="0 7 1 * *"; SCHEDULE_LABEL="Monthly (1st day 07:00 AM)" ;;
@@ -190,17 +191,13 @@ if [ ! -f "$BACKUP_SCRIPT" ]; then
 else
     chmod +x "$BACKUP_SCRIPT"
     CURRENT_CRONTAB="$(crontab -l 2>/dev/null || true)"
-    CLEAN_CRONTAB="$(printf '%s
-' "$CURRENT_CRONTAB" | grep -Fv "$BACKUP_SCRIPT" || true)"
+    CLEAN_CRONTAB="$(printf '%s\n' "$CURRENT_CRONTAB" | grep -Fv -e "$BACKUP_SCRIPT" -e "/root/bouloulou/backup.sh" || true)"
     if [ -n "$CRON_SCHEDULE" ]; then
         CRON_JOB="$CRON_SCHEDULE /bin/bash $BACKUP_SCRIPT >> /var/log/backup.log 2>&1"
-        printf '%s
-%s
-' "$CLEAN_CRONTAB" "$CRON_JOB" | sed '/^$/d' | crontab -
+        printf '%s\n%s\n' "$CLEAN_CRONTAB" "$CRON_JOB" | sed '/^$/d' | crontab -
         echo "[✓] Automatic backup scheduled: $SCHEDULE_LABEL."
     else
-        printf '%s
-' "$CLEAN_CRONTAB" | sed '/^$/d' | crontab -
+        printf '%s\n' "$CLEAN_CRONTAB" | sed '/^$/d' | crontab -
         echo "[✓] Automatic backup disabled. Existing backup cron jobs removed."
     fi
 fi
@@ -223,7 +220,7 @@ case "${BACKUP_POLICY_CHOICE:-1}" in
         read -p "Minecraft usernames allowed to run !backup (comma-separated, blank = none): " BACKUP_PLAYER_NAMES
         ;;
 esac
-if ! python3 "$PROJECT_DIR/bot_config.py" backup-policy "$PROJECT_DIR/backup_players.json" \
+if ! python3 "$PROJECT_DIR/bot/bot_config.py" backup-policy "$PROJECT_DIR/backup_players.json" \
     "$BACKUP_POLICY_ARG" "${BACKUP_PLAYER_NAMES:-}"; then
     echo "[-] Could not save !backup permissions."
     exit 1

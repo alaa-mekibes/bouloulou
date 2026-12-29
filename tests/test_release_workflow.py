@@ -9,7 +9,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
     def test_release_version_consistent(self):
         version = "v1.4.0"
         self.assertEqual((ROOT / "VERSION").read_text(encoding="utf-8").strip(), version)
-        self.assertIn(f'RELEASE_TAG="{version}"', (ROOT / "install.sh").read_text(encoding="utf-8"))
+        self.assertIn(f'RELEASE_TAG="{version}"', (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8"))
         for name in ("README.md", "README.ar.md"):
             with self.subTest(name=name):
                 source = (ROOT / name).read_text(encoding="utf-8")

@@ -32,7 +32,7 @@ sudo apt update
 sudo apt install -y curl git python3
 ```
 
-راجع [سكريبت التثبيت](install.sh) قبل تشغيله بصلاحيات root. نفّذ على الخادم:
+راجع [سكريبت التثبيت](scripts/install.sh) قبل تشغيله بصلاحيات root. نفّذ على الخادم:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.4.0/install.sh | sudo bash

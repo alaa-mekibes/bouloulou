@@ -25,7 +25,7 @@ class BackupPolicySetupTests(unittest.TestCase):
         self.calls = self.root / "calls"
         self.cron = self.root / "crontab"
         self.cron.write_text("")
-        source = (ROOT / "setup_bot.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "setup_bot.sh").read_text(encoding="utf-8")
         source = source.replace('if [ "$EUID" -ne 0 ]; then', 'if false; then')
         source = source.replace("/root/bouloulou", shell_path(self.project))
         source = source.replace("/root/.config/bouloulou/backup.passphrase", shell_path(self.key))

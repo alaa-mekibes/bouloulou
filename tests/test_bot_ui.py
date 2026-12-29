@@ -2,6 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
+from tests import bot_harness  # noqa: F401
 import bot_ui
 
 ROOT = Path(__file__).resolve().parents[1]

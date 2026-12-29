@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from tests import bot_harness  # noqa: F401
 import fake_players
 from tests.bot_harness import load_bot
 
@@ -92,10 +93,10 @@ class FakePlayerTests(unittest.TestCase):
             self.assertIn(value, output.getvalue())
 
     def test_manager_keeps_update_menu_and_passes_rules_through_stdin(self):
-        menu = (Path(__file__).resolve().parents[1] / "manager.sh").read_text(encoding="utf-8")
-        self.assertIn('7) [ -f "$BOT_DIR/update.sh" ]', menu)
+        menu = (Path(__file__).resolve().parents[1] / "scripts" / "manager.sh").read_text(encoding="utf-8")
+        self.assertIn('7) [ -f "$SCRIPTS_DIR/update.sh" ]', menu)
         self.assertIn("8) manage_fake_players ;;", menu)
-        self.assertIn('printf \'%s\\n\' "$value" | python3 "$BOT_DIR/fake_players.py"', menu)
+        self.assertIn('printf \'%s\\n\' "$value" | python3 "$BOT_CODE_DIR/fake_players.py"', menu)
 
 
 if __name__ == "__main__":

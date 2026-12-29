@@ -35,7 +35,7 @@ class UpdateFlowTests(unittest.TestCase):
         self.backups = self.root / "backups"
         self.bin = self.root / "bin"
         self.bin.mkdir()
-        source = (ROOT / "update.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "update.sh").read_text(encoding="utf-8")
         source = source.replace('/root/bouloulou-backups', shell_path(self.backups))
         source = source.replace('/root/bouloulou', shell_path(self.repo))
         source = source.replace('if [ "$EUID" -ne 0 ]; then', 'if false; then')
@@ -113,7 +113,7 @@ esac
         }
         for name, data in self.files.items():
             (self.repo / name).write_bytes(data)
-        for name in ("manager.sh", "setup_bot.sh", "update.sh"):
+        for name in ("scripts/manager.sh", "scripts/setup_bot.sh", "scripts/update.sh"):
             (self.repo / name).chmod(0o755)
 
     def write_executable(self, name, text):
@@ -128,9 +128,10 @@ esac
 
     def commit_release(self, tag, manager):
         (self.repo / "VERSION").write_text(tag + "\n", encoding="utf-8")
-        (self.repo / "manager.sh").write_text(manager, encoding="utf-8")
-        (self.repo / "setup_bot.sh").write_text("#!/bin/bash\ntrue\n", encoding="utf-8")
-        (self.repo / "update.sh").write_text(
+        (self.repo / "scripts").mkdir(exist_ok=True)
+        (self.repo / "scripts" / "manager.sh").write_text(manager, encoding="utf-8")
+        (self.repo / "scripts" / "setup_bot.sh").write_text("#!/bin/bash\ntrue\n", encoding="utf-8")
+        (self.repo / "scripts" / "update.sh").write_text(
             self.updater + f"\n# {tag}\n", encoding="utf-8"
         )
         (self.repo / "hello.py").write_text("value = 1\n", encoding="utf-8")
@@ -139,7 +140,7 @@ esac
         self.git("tag", tag)
 
     def update(self, target="v1.4.1"):
-        result = run(["bash", shell_path(self.repo / "update.sh")], self.repo,
+        result = run(["bash", shell_path(self.repo / "scripts" / "update.sh")], self.repo,
                      input=f"{target}\ny\n".encode(), env=self.env, text=False)
         result.stdout = result.stdout.decode(errors="replace")
         result.stderr = result.stderr.decode(errors="replace")
@@ -169,8 +170,8 @@ fi
 
     def test_syntax_error_is_refused_before_checkout(self):
         self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1.4.1")
-        (self.repo / "manager.sh").write_text("if then\n", encoding="utf-8")
-        self.git("add", "manager.sh")
+        (self.repo / "scripts" / "manager.sh").write_text("if then\n", encoding="utf-8")
+        self.git("add", "scripts/manager.sh")
         self.git("commit", "-qm", "invalid shell")
         self.git("tag", "bad")
         self.git("-c", "core.fileMode=false", "checkout", "-q", "--detach", "v1.4.0")
@@ -276,15 +277,15 @@ fi
         self.assertEqual((ignored / "day.json").read_bytes(), b"keep this")
 
     def test_tracked_content_edits_block_upgrade(self):
-        (self.repo / "manager.sh").write_text("custom code\n", encoding="utf-8")
+        (self.repo / "scripts" / "manager.sh").write_text("custom code\n", encoding="utf-8")
         result = self.update()
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
-        self.assertEqual((self.repo / "manager.sh").read_text(), "custom code\n")
+        self.assertEqual((self.repo / "scripts" / "manager.sh").read_text(), "custom code\n")
         self.assert_user_files_intact()
 
     def test_installer_refuses_existing_install_without_touching_it(self):
-        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        installer = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
         installer = installer.replace("/root/bouloulou", shell_path(self.repo))
         installer = installer.replace('if [ "$EUID" -ne 0 ]; then', 'if false; then')
         path = self.root / "install.sh"

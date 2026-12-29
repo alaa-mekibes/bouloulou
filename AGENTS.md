@@ -14,23 +14,23 @@ Bash manager + stdlib-only Python 3 Telegram bot around a Dockerized Minecraft s
 ## Execution model and hardcoded paths
 
 - Everything assumes a **root install at `/root/bouloulou`**; server files at `/root/minecraft` (`docker-compose.yml`, `data/`), backups at `/root/backups`. Editing files in this repo does not affect a deployed install until they are copied there.
-- `install.sh` refuses to run if `/root/bouloulou` already exists; for a fresh install it copies the **whole local tree (including hidden files)** if `manager.sh` exists in the current directory, otherwise it clones the pinned GitHub tag. Running it from this checkout deploys local, possibly uncommitted changes. It does not install `curl`, `git`, or `python3`.
-- `manager.sh` is the interactive menu; `/usr/local/bin/bll` just `cd /root/bouloulou && exec ./manager.sh`. `bouloulou.py` runs separately as systemd service `bouloulou.service`. Most management scripts check `EUID == 0`; `backup.sh` and `command.sh` do not, and `setup_docker.sh` calls `sudo` itself.
+- `scripts/install.sh` refuses to run if `/root/bouloulou` already exists; for a fresh install it copies the **whole local tree (including hidden files)** if `scripts/manager.sh` exists in the current directory, otherwise it clones the pinned GitHub tag. Running it from this checkout deploys local, possibly uncommitted changes. It does not install `curl`, `git`, or `python3`.
+- Shell scripts live in `scripts/` and bot Python modules in `bot/`. `scripts/manager.sh` is the interactive menu; `/usr/local/bin/bll` runs `cd /root/bouloulou && exec ./scripts/manager.sh`. `bot/bouloulou.py` runs separately as systemd service `bouloulou.service`. Root compatibility shims (`manager.sh`, `update.sh`, `backup.sh`, `bouloulou.py`) keep older `bll`, service, and cron paths working after upgrade; `scripts/update.sh` migrates those system paths on subsequent updates. Most scripts in `scripts/` check `EUID == 0`; `backup.sh` and `command.sh` do not, and `setup_docker.sh` calls `sudo` itself.
 - Minecraft is `itzg/minecraft-server:latest` via Docker Compose, container name `minecraft-server`, fixed TCP port **25565**. The bot and `command.sh` reach the game via `docker exec minecraft-server rcon-cli`.
 
 ## Language and data files
 
-- `language/<code>/texts.json` and `responses.json` are **templates**, not runtime files. `setup_bot.sh` copies the chosen pair to `/root/bouloulou/`; the bot reads only those top-level copies, and re-running bot setup overwrites local edits.
+- `language/<code>/texts.json` and `responses.json` are **templates**, not runtime files. `scripts/setup_bot.sh` copies the chosen pair to `/root/bouloulou/`; the bot reads only those top-level copies, and re-running bot setup overwrites local edits.
 - Add a language by creating a folder with both JSON files; the setup menu derives its language list from folder names under `/root/bouloulou/language`.
 - Bot log parsing (join/leave/death/chat detection) uses English Minecraft log regexes; language files only change outgoing text.
 - Runtime/secret files, not in git: `.telegram.env` (credentials, read at import — missing file or `BOT_TOKEN`/`CHAT_ID` prevents startup), top-level `texts.json`, `responses.json`, `stats.json`, `state.json`, `tg_offset`, `ambient_state.json`, `fake_players.json`, `backup_players.json`, `backup.log`.
 - `texts.json`, `responses.json`, `fake_players.json`, and `backup_players.json` are re-read on mtime change, and bad JSON keeps the last good values. `responses.json` is also written back as shuffle-bag/usage state.
-- The bot's `backup_running()` checks `/tmp/bouloulou_backup.lock`, while `backup.sh` locks `/tmp/mc_backup.lock`; the two do not coordinate.
+- Both the bot's `backup_running()` and `scripts/backup.sh` share `/tmp/mc_backup.lock`.
 
 ## Backups
 
-- `backup.sh` requires `7z` (`p7zip-full`) and sources `.telegram.env`. `--now` skips the 15-minute warning. It stops the container (120s save timeout), snapshots, restarts, then creates 45 MB split 7z archives in `/root/backups/minecraft_<date>/`, keeps 5, and uploads parts to Telegram.
-- Cron `0 7 * * *` is added by `setup_bot.sh` and removed by `remove_bot.sh`. Restore via `manager.sh` runs `rm -rf /root/minecraft` before extracting.
+- `scripts/backup.sh` requires `7z` (`p7zip-full`), `gpg` (`gnupg`), and the root-only key `/root/.config/bouloulou/backup.passphrase`; it reads upload credentials from `.telegram.env` without sourcing them. `--now` skips the 900-second warning. It preserves the container's previous state, snapshots, then creates encrypted 45 MB split 7z archives in `/root/backups/minecraft_<date>/`, keeps 5, and uploads parts to Telegram.
+- `scripts/setup_bot.sh` schedules backups (daily/weekly/monthly/never), and `scripts/remove_bot.sh` removes the cron job. `scripts/restore_backup.sh` validates/decrypts parts in a temporary directory before replacing `/root/minecraft`.
 
 ## Verification
 
@@ -39,7 +39,7 @@ Bash manager + stdlib-only Python 3 Telegram bot around a Dockerized Minecraft s
 ## Release workflow (maintainer)
 
 - Remotes: `staging` = private GitHub test repo (`git@github.com:alaa-mekibes/bouloulou-staging.git`), `origin` = public GitHub repo. On the Ubuntu **test server only**, the installed checkout may set its `origin` to staging via a read-only deploy key for menu 7 testing. Never commit or share the private key.
-- Only prepare a release when the owner explicitly requests one. Set `VERSION` and `RELEASE_TAG` (`install.sh`) to the new `vMAJOR.MINOR.PATCH` version; update the pinned links in both READMEs and write `docs/releases/<version>.md`. Version numbers must increase, but need not be consecutive. Keep the tag-based updater.
+- Only prepare a release when the owner explicitly requests one. Set `VERSION` and `RELEASE_TAG` (`scripts/install.sh`) to the new `vMAJOR.MINOR.PATCH` version; update the pinned links in both READMEs and write `docs/releases/<version>.md`. Version numbers must increase, but need not be consecutive. Keep the tag-based updater.
 - Before any push, verify tests and syntax, inspect `git status`, `git diff --check`, intended staged paths and remote refs; never stage runtime data or credentials. Confirm local `main` includes `origin/main`.
 - Push `main` to `staging` first, then wait for GitHub Actions on that exact commit to pass in the private repo. Only then create an annotated tag and push **that single tag** to `staging`; verify its tag CI too. Do not push all tags.
 - Have the maintainer test the tagged update on the Ubuntu test server (`bll`, menu 7), bot health and preserved files. Test the updater from that installed version using isolated test repositories, including a failed-service rollback; do not switch the installed repo to a deliberately broken tag.

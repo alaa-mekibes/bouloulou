@@ -21,7 +21,7 @@ class BackupSetupTests(unittest.TestCase):
         self.key_dir = self.root / "keys"
         self.key = self.key_dir / "backup.passphrase"
         self.calls = self.root / "calls"
-        source = (ROOT / "setup_bot.sh").read_text(encoding="utf-8")
+        source = (ROOT / "scripts" / "setup_bot.sh").read_text(encoding="utf-8")
         source = source.replace('if [ "$EUID" -ne 0 ]; then', 'if false; then')
         source = source.replace("/root/bouloulou", shell_path(self.project))
         source = source.replace("/root/.config/bouloulou/backup.passphrase", shell_path(self.key))

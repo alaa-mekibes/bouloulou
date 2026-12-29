@@ -53,8 +53,8 @@ case "$3" in */backup.passphrase) [ "$2" = '%a' ] && echo 600 || id -u ;; *) ech
         self.archive.mkdir()
         (self.archive / "minecraft.7z.001.gpg").write_bytes(b"encrypted")
         self.script = self.root / "restore_backup.sh"
-        if (ROOT / "restore_backup.sh").exists():
-            source = (ROOT / "restore_backup.sh").read_text(encoding="utf-8")
+        if (ROOT / "scripts" / "restore_backup.sh").exists():
+            source = (ROOT / "scripts" / "restore_backup.sh").read_text(encoding="utf-8")
             for original, replacement in (
                 ("/root/minecraft", shell_path(self.server)),
                 ("/root/backups", shell_path(self.backups)),
@@ -168,7 +168,7 @@ esac
         self.original_world()
 
     def test_manager_delegates_restore_to_safe_script(self):
-        manager = (ROOT / "manager.sh").read_text(encoding="utf-8")
+        manager = (ROOT / "scripts" / "manager.sh").read_text(encoding="utf-8")
         self.assertIn("restore_backup.sh", manager)
         self.assertNotIn('rm -rf "$MC_DIR"', manager)
 

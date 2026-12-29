@@ -32,7 +32,7 @@ sudo apt update
 sudo apt install -y curl git python3
 ```
 
-Review the [installer](install.sh) before running it as root. On the server:
+Review the [installer](scripts/install.sh) before running it as root. On the server:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.4.0/install.sh | sudo bash
