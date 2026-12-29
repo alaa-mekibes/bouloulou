@@ -6,6 +6,55 @@ if [ "$EUID" -ne 0 ]; then
   exit 1
 fi
 
+# Backup prerequisites must be ready before bot credentials, service, or cron change.
+if ! command -v 7z >/dev/null || ! command -v gpg >/dev/null; then
+    echo "[+] Installing p7zip-full and gnupg for encrypted backups..."
+    if ! apt-get update || ! apt-get install -y p7zip-full gnupg; then
+        echo "[-] Could not install p7zip-full and gnupg. Bot setup stopped."
+        exit 1
+    fi
+fi
+for tool in 7z gpg; do
+    if ! command -v "$tool" >/dev/null; then
+        echo "[-] $tool is still missing after installation. Bot setup stopped."
+        exit 1
+    fi
+done
+
+KEY_FILE="/root/.config/bouloulou/backup.passphrase"
+KEY_DIR=$(dirname "$KEY_FILE")
+umask 077
+if ! mkdir -p -m 700 "$KEY_DIR"; then
+    echo "[-] Could not create encryption key directory: $KEY_DIR"
+    exit 1
+fi
+if [ -L "$KEY_DIR" ] ||
+   [ "$(stat -c %a "$KEY_DIR" 2>/dev/null)" != 700 ] ||
+   [ "$(stat -c %u "$KEY_DIR" 2>/dev/null)" != "$(id -u)" ]; then
+    echo "[-] Encryption key directory must be owned by root with mode 0700: $KEY_DIR"
+    exit 1
+fi
+if [ ! -e "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ]; then
+    TEMP_KEY=$(mktemp "$KEY_DIR/.backup.passphrase.XXXXXXXX") || {
+        echo "[-] Could not create encryption key file."
+        exit 1
+    }
+    if ! (set -o pipefail; head -c 48 /dev/urandom | base64 > "$TEMP_KEY") ||
+       [ ! -s "$TEMP_KEY" ] || ! ln "$TEMP_KEY" "$KEY_FILE"; then
+        rm -f "$TEMP_KEY"
+        echo "[-] Could not safely provision encryption key; bot setup stopped."
+        exit 1
+    fi
+    rm -f "$TEMP_KEY"
+fi
+if [ ! -f "$KEY_FILE" ] || [ ! -s "$KEY_FILE" ] || [ -L "$KEY_FILE" ] ||
+   [ "$(stat -c %a "$KEY_FILE" 2>/dev/null)" != 600 ] ||
+   [ "$(stat -c %u "$KEY_FILE" 2>/dev/null)" != "$(id -u)" ]; then
+    echo "[-] Encryption key must be a root-owned 0600 regular file: $KEY_FILE"
+    exit 1
+fi
+echo "[i] Keep an offline copy of $KEY_FILE. Without it, encrypted backups cannot be restored."
+
 echo "[+] Starting Telegram Bot setup..."
 
 # 1. Dynamic Language Selection from 'language' directory

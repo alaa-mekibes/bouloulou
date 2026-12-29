@@ -225,7 +225,7 @@ esac
     def backup(self, state="running", instant=True, **options):
         self.state.write_text(state, encoding="utf-8")
         self.env.update({key: str(value) for key, value in options.items()})
-        args = ["bash", shell_path(self.script)]
+        args = [shutil.which("bash") if os.name == "posix" else "bash", shell_path(self.script)]
         if instant:
             args.append("--now")
         return run(args, self.root, env=self.env, timeout=20)
@@ -289,6 +289,27 @@ esac
                 result = self.backup()
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(self.docker_calls(), [])
+
+    def test_missing_backup_tool_fails_before_server_stop(self):
+        for tool in ("7z", "gpg"):
+            with self.subTest(tool=tool):
+                executable = self.bin / tool
+                executable.unlink()
+                self.env["PATH"] = shell_path(self.bin)
+                if self.calls.exists():
+                    self.calls.unlink()
+                result = self.backup()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(tool, result.stdout + result.stderr)
+                self.assertEqual(self.docker_calls(), [])
+                self.write_command(tool, "#!/bin/sh\nexit 0\n")
+
+    def test_missing_encryption_key_fails_before_server_stop(self):
+        self.key.unlink()
+        result = self.backup()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("key", (result.stdout + result.stderr).lower())
+        self.assertEqual(self.docker_calls(), [])
 
     def test_malicious_env_text_never_executes(self):
         marker = self.root / "injected"

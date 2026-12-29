@@ -57,10 +57,10 @@ In the menu, choose **5 → 1** to set up Minecraft. Allow **TCP 25565** in your
 | Manage the server | Run `sudo bll`; use **menu 1** for power and logs, **menu 2** for the console. |
 | Set up the Telegram bot | Use **menu 4**. Have a BotFather token and channel chat ID ready. Optionally configure a group ID there; only verified group admins (or direct posts in the configured channel) can request or cancel Telegram backups. The bot may need group admin access to check membership. |
 | Filter fake players | Use **menu 8** to view, add, or remove exact names, prefixes, suffixes, and regex rules. Changes reload automatically. |
-| Back up or restore | Use **menu 3**. Backups require bot credentials and `7z` (`p7zip-full`); bot setup also schedules daily backups at 07:00. |
+| Back up or restore | Use **menu 3**. Bot setup installs `p7zip-full` and `gnupg`, provisions an encryption key, and schedules daily backups at 07:00. Each split 7z part is encrypted before it is stored in `/root/backups` or sent to Telegram. |
 | Update or roll back | Use **menu 7** to select a release tag. See [v1.4.0 notes](docs/releases/v1.4.0.md) or [releases](https://github.com/alaa-mekibes/bouloulou/releases). |
 | Change bot language | Choose English or Arabic during bot setup; templates are in [`language/`](language/). |
 
-**Before restoring:** a restore deletes and replaces `/root/minecraft`. Keep a separate copy of important world data. Offline/cracked mode disables Minecraft account authentication, so use it only if you understand the risk. Keep `.telegram.env` and your Telegram bot token private.
+**Keep the encryption key:** Save an offline copy of `/root/.config/bouloulou/backup.passphrase` separately from the server. Never upload or share it: without it, encrypted backups cannot be restored. Existing unencrypted backups remain available; the restore flow warns before using one. **Before restoring:** menu 3 checks and extracts the backup into a separate temporary directory before asking for final confirmation and replacing `/root/minecraft`. Keep a separate copy of important world data. Offline/cracked mode disables Minecraft account authentication, so use it only if you understand the risk. Keep `.telegram.env` and your Telegram bot token private.
 
 Minecraft runs in Docker under `/root/minecraft`; Bouloulou and its bot configuration live under `/root/bouloulou`. The project uses the [MIT License](LICENSE) and is a fork of [wissam-al-kahwaji/shammat](https://github.com/wissam-al-kahwaji/shammat).
