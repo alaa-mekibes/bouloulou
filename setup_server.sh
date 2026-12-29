@@ -100,6 +100,13 @@ done
 read -p "Enter Max Players limit (default: 20): " MAX_PLAYERS
 MAX_PLAYERS=${MAX_PLAYERS:-20}
 
+# Auto-start on boot
+read -p "Start Minecraft server automatically on boot? [Y/n]: " MC_AUTOSTART
+case "${MC_AUTOSTART:-Y}" in
+    [Nn]*) RESTART_POLICY="no"; COMPOSE_RESTART='"no"'; MC_AUTOSTART_LABEL="disabled" ;;
+    *) RESTART_POLICY="unless-stopped"; COMPOSE_RESTART="unless-stopped"; MC_AUTOSTART_LABEL="enabled" ;;
+esac
+
 # Fixed Minecraft port
 PORT="25565"
 echo "[i] Server port is locked to: $PORT"
@@ -125,7 +132,7 @@ services:
   minecraft:
     image: itzg/minecraft-server:latest
     container_name: minecraft-server
-    restart: unless-stopped
+    restart: ${COMPOSE_RESTART}
     ports:
       - "$PORT:$PORT"
     environment:
@@ -148,5 +155,9 @@ echo "[+] Starting the Minecraft server container..."
 
 cd "$MC_DIR"
 docker compose up -d
+if [ "$RESTART_POLICY" = "no" ]; then
+    docker update --restart=no minecraft-server >/dev/null 2>&1 || true
+fi
 
 echo "[✓] Minecraft server is now starting! You can check logs using: docker logs -f minecraft-server"
+echo "[i] Auto-start on boot: $MC_AUTOSTART_LABEL."

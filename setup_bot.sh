@@ -143,15 +143,26 @@ KillMode=process
 WantedBy=multi-user.target
 EOF
 
+read -p "Start Bouloulou bot automatically on boot? [Y/n]: " BOT_AUTOSTART
+case "${BOT_AUTOSTART:-Y}" in
+    [Nn]*) BOT_AUTOSTART_LABEL="disabled" ;;
+    *) BOT_AUTOSTART_LABEL="enabled" ;;
+esac
+
 # Reload systemd and restart the service
 systemctl daemon-reload
-systemctl enable bouloulou.service
+if [ "$BOT_AUTOSTART_LABEL" = "enabled" ]; then
+    systemctl enable bouloulou.service
+else
+    systemctl disable bouloulou.service >/dev/null 2>&1 || true
+fi
 systemctl restart bouloulou.service
 
 echo "=================================================="
 echo "[✓] Bouloulou Bot ($SELECTED_LANG) installed and started successfully!"
 echo "[i] Service name: bouloulou.service"
 echo "[i] Working directory: $PROJECT_DIR"
+echo "[i] Auto-start on boot: $BOT_AUTOSTART_LABEL"
 echo "=================================================="
 
 # 6. Backup schedule (default: daily 07:00 AM)
