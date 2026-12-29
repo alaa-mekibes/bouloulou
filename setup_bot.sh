@@ -154,18 +154,41 @@ echo "[i] Service name: bouloulou.service"
 echo "[i] Working directory: $PROJECT_DIR"
 echo "=================================================="
 
-# 6. Schedule Daily Backup at 07:00 AM
-echo "[+] Configuring daily backup cron job..."
+# 6. Backup schedule (default: daily 07:00 AM)
+echo "=================================================="
+echo "           Backup Schedule"
+echo "=================================================="
+echo "1) Daily (07:00 AM)"
+echo "2) Weekly (Sunday 07:00 AM)"
+echo "3) Monthly (1st day 07:00 AM)"
+echo "4) Never (disable automatic backup)"
+echo "--------------------------------------------------"
+read -p "Select backup schedule [1-4, default 1]: " SCHEDULE_CHOICE
 
 BACKUP_SCRIPT="/root/bouloulou/backup.sh"
-CRON_JOB="0 7 * * * /bin/bash $BACKUP_SCRIPT >> /var/log/backup.log 2>&1"
+case "${SCHEDULE_CHOICE:-1}" in
+    2) CRON_SCHEDULE="0 7 * * 0"; SCHEDULE_LABEL="Weekly (Sunday 07:00 AM)" ;;
+    3) CRON_SCHEDULE="0 7 1 * *"; SCHEDULE_LABEL="Monthly (1st day 07:00 AM)" ;;
+    4) CRON_SCHEDULE="";        SCHEDULE_LABEL="Never (automatic backup disabled)" ;;
+    *) CRON_SCHEDULE="0 7 * * *"; SCHEDULE_LABEL="Daily (07:00 AM)" ;;
+esac
 
 if [ ! -f "$BACKUP_SCRIPT" ]; then
     echo "[-] Warning: $BACKUP_SCRIPT not found. Skipping cron setup."
 else
     chmod +x "$BACKUP_SCRIPT"
-
-    (crontab -l 2>/dev/null | grep -Fv "$BACKUP_SCRIPT"; echo "$CRON_JOB") | crontab -
-
-    echo "[✓] Daily backup scheduled at 07:00 AM."
+    CURRENT_CRONTAB="$(crontab -l 2>/dev/null || true)"
+    CLEAN_CRONTAB="$(printf '%s
+' "$CURRENT_CRONTAB" | grep -Fv "$BACKUP_SCRIPT" || true)"
+    if [ -n "$CRON_SCHEDULE" ]; then
+        CRON_JOB="$CRON_SCHEDULE /bin/bash $BACKUP_SCRIPT >> /var/log/backup.log 2>&1"
+        printf '%s
+%s
+' "$CLEAN_CRONTAB" "$CRON_JOB" | sed '/^$/d' | crontab -
+        echo "[✓] Automatic backup scheduled: $SCHEDULE_LABEL."
+    else
+        printf '%s
+' "$CLEAN_CRONTAB" | sed '/^$/d' | crontab -
+        echo "[✓] Automatic backup disabled. Existing backup cron jobs removed."
+    fi
 fi

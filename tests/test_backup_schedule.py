@@ -1,0 +1,107 @@
+import os
+import pathlib
+import tempfile
+import unittest
+
+from tests.test_update_flow import ROOT, run, shell_path
+
+
+class BackupScheduleSetupTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = pathlib.Path(self.temp.name)
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        self.project = self.root / "bouloulou"
+        lang = self.project / "language" / "en"
+        lang.mkdir(parents=True)
+        (lang / "texts.json").write_text("{}")
+        (lang / "responses.json").write_text("{}")
+        (self.project / "backup.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+        self.key_dir = self.root / "keys"
+        self.key = self.key_dir / "backup.passphrase"
+        self.calls = self.root / "calls"
+        self.cron = self.root / "crontab"
+        self.cron.write_text(
+            f"0 7 * * * /bin/bash {shell_path(self.project)}/backup.sh >> /var/log/backup.log 2>&1\n"
+            "* * * * * /usr/bin/other\n"
+        )
+        source = (ROOT / "setup_bot.sh").read_text(encoding="utf-8")
+        source = source.replace('if [ "$EUID" -ne 0 ]; then', 'if false; then')
+        source = source.replace("/root/bouloulou", shell_path(self.project))
+        source = source.replace("/root/.config/bouloulou/backup.passphrase", shell_path(self.key))
+        source = source.replace("/etc/systemd/system/bouloulou.service", shell_path(self.root / "bouloulou.service"))
+        source = source.replace("/var/log/backup.log", shell_path(self.root / "backup.log"))
+        self.script = self.root / "setup_bot.sh"
+        self.script.write_text(source, encoding="utf-8")
+        self.env = os.environ.copy()
+        self.env["PATH"] = str(self.bin) + os.pathsep + self.env["PATH"]
+        self.env["TEST_CALLS"] = shell_path(self.calls)
+        self.env["TEST_CRON"] = shell_path(self.cron)
+        for name in ("7z", "gpg"):
+            self.write_command(name, "#!/bin/bash\nexit 0\n")
+        self.write_command("python3", '#!/bin/bash\necho configure >> "$TEST_CALLS"\nexit 0\n')
+        self.write_command("systemctl", '#!/bin/bash\necho "systemctl $*" >> "$TEST_CALLS"\nexit 0\n')
+        self.write_command("crontab", """#!/bin/bash
+echo "crontab $*" >> "$TEST_CALLS"
+if [ "$1" = "-l" ]; then
+  cat "$TEST_CRON"
+  exit 0
+fi
+if [ "$1" = "-" ]; then
+  cat > "$TEST_CRON"
+  exit 0
+fi
+exit 1
+""")
+
+    def write_command(self, name, contents):
+        path = self.bin / name
+        path.write_text(contents, encoding="utf-8")
+        path.chmod(0o755)
+
+    def launch(self, answers):
+        inp = self.root / "input"
+        inp.write_bytes("".join(f"{a}\n" for a in answers).encode())
+        with inp.open("rb") as stdin:
+            return run(["bash", shell_path(self.script)], self.root,
+                       stdin=stdin, env=self.env, timeout=20)
+
+    def cron_lines(self):
+        return [l for l in self.cron.read_text().splitlines() if l.strip()]
+
+    def test_default_schedule_keeps_daily_backup_and_replaces_duplicates(self):
+        # language=1, schedule default (empty -> daily)
+        result = self.launch(["1", ""])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        lines = self.cron_lines()
+        backup_lines = [l for l in lines if "backup.sh" in l]
+        self.assertEqual(len(backup_lines), 1)
+        self.assertTrue(backup_lines[0].startswith("0 7 * * * "))
+        self.assertIn("* * * * * /usr/bin/other", lines)
+
+    def test_weekly_schedule_replaces_existing_daily(self):
+        result = self.launch(["1", "2"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        backup_lines = [l for l in self.cron_lines() if "backup.sh" in l]
+        self.assertEqual(len(backup_lines), 1)
+        self.assertTrue(backup_lines[0].startswith("0 7 * * 0 "))
+
+    def test_monthly_schedule_replaces_existing_daily(self):
+        result = self.launch(["1", "3"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        backup_lines = [l for l in self.cron_lines() if "backup.sh" in l]
+        self.assertEqual(len(backup_lines), 1)
+        self.assertTrue(backup_lines[0].startswith("0 7 1 * * "))
+
+    def test_never_schedule_removes_existing_backup_job(self):
+        result = self.launch(["1", "4"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        backup_lines = [l for l in self.cron_lines() if "backup.sh" in l]
+        self.assertEqual(backup_lines, [])
+        self.assertIn("* * * * * /usr/bin/other", self.cron_lines())
+
+
+if __name__ == "__main__":
+    unittest.main()
