@@ -38,10 +38,10 @@ Bash manager + stdlib-only Python 3 Telegram bot around a Dockerized Minecraft s
 
 ## Release workflow (maintainer)
 
-- Remotes: `staging` = GitLab test repo (`https://gitlab.com/alaa-mekibes/bouloulou-staging.git`), `origin` = public GitHub repo. On the Ubuntu **test server only**, the installed checkout may set its `origin` to GitLab for menu 7 testing.
+- Remotes: `staging` = private GitHub test repo (`git@github.com:alaa-mekibes/bouloulou-staging.git`), `origin` = public GitHub repo. On the Ubuntu **test server only**, the installed checkout may set its `origin` to staging via a read-only deploy key for menu 7 testing. Never commit or share the private key.
 - Only prepare a release when the owner explicitly requests one. Set `VERSION` and `RELEASE_TAG` (`install.sh`) to the new `vMAJOR.MINOR.PATCH` version; update the pinned links in both READMEs and write `docs/releases/<version>.md`. Version numbers must increase, but need not be consecutive. Keep the tag-based updater.
 - Before any push, verify tests and syntax, inspect `git status`, `git diff --check`, intended staged paths and remote refs; never stage runtime data or credentials. Confirm local `main` includes `origin/main`.
-- Push `main` to `staging` first, then wait for the GitLab CI pipeline on that exact commit to pass. Only then create an annotated tag and push **that single tag** to `staging`. Do not push all tags.
+- Push `main` to `staging` first, then wait for GitHub Actions on that exact commit to pass in the private repo. Only then create an annotated tag and push **that single tag** to `staging`; verify its tag CI too. Do not push all tags.
 - Have the maintainer test the tagged update on the Ubuntu test server (`bll`, menu 7), bot health and preserved files. Test the updater from that installed version using isolated test repositories, including a failed-service rollback; do not switch the installed repo to a deliberately broken tag.
 - Only after the maintainer's explicit confirmation, verify that `main` and the tested tag identify the same commit; push `main` to `origin`, then push that same tag to `origin` one at a time, never `--tags`. Publish and verify the GitHub Release **from that tag** with the tracked release notes.
 - If staging CI or server testing fails, fix it, choose a fresh higher version and repeat. Never move or reuse tags. Never push a failed tag to `origin` or delete it to reuse the name. If a push or release step fails, stop and report which steps completed rather than recreating or moving the tag.

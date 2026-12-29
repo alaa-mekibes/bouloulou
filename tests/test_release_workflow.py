@@ -24,7 +24,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         for required in (
             "staging",
             "origin",
-            "GitLab",
+            "private GitHub",
             "CI",
             "menu 7",
             "confirmation",
@@ -41,27 +41,24 @@ class ReleaseWorkflowTests(unittest.TestCase):
             "*.sh text eol=lf",
         )
 
-    def test_gitlab_tag_ci_checks_version(self):
-        source = (ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
-        self.assertIn('CI_COMMIT_BRANCH == "main"', source)
-        self.assertIn("CI_COMMIT_TAG", source)
+    def test_staging_tag_ci_checks_version(self):
+        source = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+        self.assertIn("tags: ['v*']", source)
         self.assertIn('$(cat VERSION)', source)
-        self.assertIn('"$CI_COMMIT_TAG"', source)
+        self.assertIn('"$GITHUB_REF_NAME"', source)
 
     def test_ci_runs_full_suite(self):
-        for name in (".gitlab-ci.yml", ".github/workflows/tests.yml"):
-            with self.subTest(name=name):
-                source = (ROOT / name).read_text(encoding="utf-8")
-                self.assertIn("python3 -B -m unittest discover -s tests -q", source)
-                self.assertIn("bash -n", source)
-                self.assertIn("py_compile", source)
+        source = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+        self.assertIn("branches: [main]", source)
+        self.assertIn("python3 -B -m unittest discover -s tests -q", source)
+        self.assertIn("bash -n", source)
+        self.assertIn("py_compile", source)
+        self.assertFalse((ROOT / ".gitlab-ci.yml").exists())
 
     def test_ci_has_no_deployment_or_secret_dependency(self):
-        for name in (".gitlab-ci.yml", ".github/workflows/tests.yml"):
-            with self.subTest(name=name):
-                source = (ROOT / name).read_text(encoding="utf-8").lower()
-                for forbidden in ("ssh ", "scp ", "secrets.", "docker login", "deploy"):
-                    self.assertNotIn(forbidden, source)
+        source = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8").lower()
+        for forbidden in ("ssh ", "scp ", "secrets.", "docker login", "deploy"):
+            self.assertNotIn(forbidden, source)
 
 
 if __name__ == "__main__":
