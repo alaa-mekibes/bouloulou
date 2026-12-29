@@ -7,6 +7,7 @@ BACKUP_DIR="/root/backups"
 KEEP=5
 LOCK="/tmp/mc_backup.lock"
 TG_ENV="/root/bouloulou/.telegram.env"
+KEY_FILE="/root/.config/bouloulou/backup.passphrase"
 VOLUME_SIZE="45m"
 COMPRESSION=5
 WARN_MINUTES=15
@@ -19,6 +20,15 @@ INSTANT=false
 log() { echo "[$(date '+%F %T')] $*"; }
 
 command -v 7z > /dev/null || { echo "7z not found. Run: apt install -y p7zip-full"; exit 1; }
+command -v gpg > /dev/null || { echo "gpg not found. Run: apt install -y gnupg"; exit 1; }
+if [ ! -s "$KEY_FILE" ] || [ -L "$KEY_FILE" ] ||
+   [ "$(stat -c %a "$KEY_FILE" 2>/dev/null)" != 600 ] ||
+   [ "$(stat -c %u "$KEY_FILE" 2>/dev/null)" != "$(id -u)" ] ||
+   [ "$(stat -c %a "$(dirname "$KEY_FILE")" 2>/dev/null)" != 700 ]; then
+    echo "Missing or insecure encryption key at $KEY_FILE. Run Bouloulou bot setup first."
+    exit 1
+fi
+umask 077
 
 # Load Telegram credentials
 source "$TG_ENV"
@@ -100,12 +110,16 @@ START_TIME=$(date +%s)
 # Timestamp is taken after the wait, so it matches the real backup time
 DATE=$(date +%F_%H-%M)
 OUT_DIR="$BACKUP_DIR/minecraft_$DATE"
-OUT_TMP="$BACKUP_DIR/.minecraft_${DATE}.tmp"
+OUT_TMP=""
 ARCHIVE_NAME="minecraft_$DATE.7z"
 
-# Remove leftovers from any previous failed run
-rm -rf "$SNAP_DIR" "$OUT_TMP"
-mkdir -p "$SNAP_DIR" "$OUT_TMP"
+if [ -e "$OUT_DIR" ]; then
+    log "Backup destination already exists: $OUT_DIR"
+    exit 1
+fi
+OUT_TMP=$(mktemp -d "$BACKUP_DIR/.minecraft_${DATE}.XXXXXX")
+rm -rf "$SNAP_DIR"
+mkdir -m 700 -p "$SNAP_DIR"
 
 # ----- Stop server and take a fast snapshot -----
 cd "$SERVER_DIR"
@@ -145,8 +159,20 @@ cd "$SNAP_DIR"
 7z a -t7z -v"$VOLUME_SIZE" -mx="$COMPRESSION" -mmt=on -bso0 -bsp0 \
     "$OUT_TMP/$ARCHIVE_NAME" "$(basename "$SERVER_DIR")"
 
+shopt -s nullglob
+volumes=("$OUT_TMP/$ARCHIVE_NAME".[0-9][0-9][0-9])
+if [ "${#volumes[@]}" -eq 0 ]; then
+    log "7z did not produce archive volumes."
+    exit 1
+fi
+for part in "${volumes[@]}"; do
+    gpg --batch --yes --pinentry-mode loopback --no-symkey-cache \
+        --cipher-algo AES256 --passphrase-file "$KEY_FILE" \
+        --output "$part.gpg" --symmetric "$part"
+    rm -f -- "$part"
+done
+
 # Publish the finished backup
-rm -rf "$OUT_DIR"
 mv "$OUT_TMP" "$OUT_DIR"
 OUT_TMP=""
 rm -rf "$SNAP_DIR"
@@ -155,9 +181,18 @@ PARTS=$(ls -1 "$OUT_DIR" | wc -l)
 SIZE=$(du -sh "$OUT_DIR" | cut -f1)
 log "Created: $OUT_DIR ($SIZE, $PARTS parts)"
 
-# ----- Rotate old backups -----
-ls -1dt "$BACKUP_DIR"/minecraft_*/ 2>/dev/null | tail -n +$((KEEP + 1)) | xargs -r rm -rv -- || true
-COUNT=$(ls -1d "$BACKUP_DIR"/minecraft_*/ 2>/dev/null | wc -l)
+# ----- Rotate only encrypted backups; leave historical plaintext untouched -----
+encrypted_dirs=()
+for dir in "$BACKUP_DIR"/minecraft_*/; do
+    [ -d "$dir" ] || continue
+    encrypted_parts=("$dir"/*.7z.001.gpg)
+    [ "${#encrypted_parts[@]}" -gt 0 ] && encrypted_dirs+=("$dir")
+done
+if [ "${#encrypted_dirs[@]}" -gt "$KEEP" ]; then
+    for dir in "${encrypted_dirs[@]:0:${#encrypted_dirs[@]}-KEEP}"; do rm -rf -- "$dir"; done
+fi
+COUNT=${#encrypted_dirs[@]}
+[ "$COUNT" -le "$KEEP" ] || COUNT=$KEEP
 
 # ----- Upload to Telegram -----
 log "Uploading to Telegram..."

@@ -276,7 +276,7 @@ backup_manager() {
                 pause
                 ;;
             2)
-                if [ ! -d "$BACKUP_DIR" ] || [ -z "$(ls -A $BACKUP_DIR 2>/dev/null)" ]; then
+                if [ ! -d "$BACKUP_DIR" ]; then
                     echo "[-] No backup directories found in $BACKUP_DIR."
                     pause
                     continue
@@ -284,8 +284,11 @@ backup_manager() {
 
                 echo "Available Backups:"
                 echo "--------------------------------------------------"
-                BACKUPS=($(ls -d $BACKUP_DIR/minecraft_* 2>/dev/null | xargs -n 1 basename))
-                
+                BACKUPS=()
+                for backup in "$BACKUP_DIR"/minecraft_*/; do
+                    [ -d "$backup" ] && [ ! -L "${backup%/}" ] || continue
+                    BACKUPS+=("$(basename "${backup%/}")")
+                done
                 if [ ${#BACKUPS[@]} -eq 0 ]; then
                     echo "[-] No valid backup folders found."
                     pause
@@ -298,38 +301,17 @@ backup_manager() {
                 echo "--------------------------------------------------"
                 
                 read -p "Select backup number to restore (0 to cancel): " RESTORE_INDEX
-                if [[ "$RESTORE_INDEX" -eq 0 || -z "$RESTORE_INDEX" ]]; then pause; continue; fi
+                if [ "$RESTORE_INDEX" = 0 ] || [ -z "$RESTORE_INDEX" ]; then pause; continue; fi
+                if ! [[ "$RESTORE_INDEX" =~ ^[0-9]+$ ]] ||
+                   [ "$RESTORE_INDEX" -lt 1 ] || [ "$RESTORE_INDEX" -gt "${#BACKUPS[@]}" ]; then
+                    echo "[-] Invalid selection."
+                    pause
+                    continue
+                fi
 
                 SELECTED_BACKUP="${BACKUPS[$((RESTORE_INDEX-1))]}"
-                if [ -z "$SELECTED_BACKUP" ]; then echo "[-] Invalid selection." ; pause ; continue ; fi
-
-                echo "[!] WARNING: Restoring will overwrite current data in $MC_DIR!"
-                read -p "Proceed with restoring '$SELECTED_BACKUP'? [y/N]: " CONFIRM
-                
-                if [[ "$CONFIRM" =~ ^[Yy]$ ]]; then
-                    echo "[+] Stopping Minecraft server..."
-                    [ -d "$MC_DIR" ] && (cd "$MC_DIR" && docker compose down 2>/dev/null)
-
-                    if ! command -v 7z &> /dev/null && ! command -v 7za &> /dev/null; then
-                        apt-get update && apt-get install -y p7zip-full
-                    fi
-
-                    FIRST_PART=$(ls $BACKUP_DIR/$SELECTED_BACKUP/*.7z.001 2>/dev/null | head -n 1)
-                    if [ -z "$FIRST_PART" ]; then echo "[-] Archive split file (.7z.001) not found!" ; pause ; continue ; fi
-
-                    echo "[+] Clearing current server directory and extracting backup..."
-                    rm -rf "$MC_DIR"
-                    mkdir -p "$MC_DIR"
-                    7z x "$FIRST_PART" -o/root/ -y
-
-                    echo "[+] Starting restored Minecraft server..."
-                    if [ -f "$MC_DIR/docker-compose.yml" ]; then
-                        cd "$MC_DIR" && docker compose up -d
-                        echo "[✓] Restore finished successfully and server is running!"
-                    else
-                        echo "[!] Warning: docker-compose.yml not found in the extracted backup folder."
-                    fi
-                fi
+                bash "$BOT_DIR/restore_backup.sh" "$BACKUP_DIR/$SELECTED_BACKUP" ||
+                    echo "[-] Restore did not complete. See the error above."
                 pause
                 ;;
             3|*) break ;;

@@ -88,6 +88,10 @@ class BackupLockTests(unittest.TestCase):
         (server / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
         env_file = tmp / ".telegram.env"
         env_file.write_text('BOT_TOKEN="123:dummy"\nCHAT_ID="-100111"\n', encoding="utf-8")
+        key = tmp / "config" / "backup.passphrase"
+        key.parent.mkdir(mode=0o700)
+        key.write_text("fixture-key-for-tests\n")
+        key.chmod(0o600)
         script = tmp / "backup.sh"
         source = (ROOT / "backup.sh").read_text(encoding="utf-8")
         for original, replacement in (
@@ -95,6 +99,7 @@ class BackupLockTests(unittest.TestCase):
             ("/root/backups", str(tmp / "backups")),
             ("/root/bouloulou/.telegram.env", str(env_file)),
             ("/tmp/mc_backup.lock", str(tmp / "backup.lock")),
+            ("/root/.config/bouloulou/backup.passphrase", str(key)),
         ):
             source = source.replace(original, replacement)
         script.write_text(source, encoding="utf-8")
@@ -103,6 +108,7 @@ class BackupLockTests(unittest.TestCase):
         ready, release = tmp / "ready", tmp / "release"
         for name, body in (
             ("7z", "exit 0"),
+            ("gpg", "exit 0"),
             ("curl", f"touch '{ready}'\nwhile [ ! -f '{release}' ]; do sleep 0.05; done\n"
              "echo '{\"ok\":true}'"),
             ("docker", f"touch '{tmp / 'docker.called'}'\nexit 0"),
@@ -126,6 +132,10 @@ class BackupServerStateTests(unittest.TestCase):
         (self.root / ".telegram.env").write_text(
             'BOT_TOKEN="123:dummy"\nCHAT_ID="-100111"\n', encoding="utf-8"
         )
+        self.key = self.root / "config" / "backup.passphrase"
+        self.key.parent.mkdir(mode=0o700)
+        self.key.write_text("fixture-key-for-tests\n", encoding="utf-8")
+        self.key.chmod(0o600)
         self.bin = self.root / "bin"
         self.bin.mkdir()
         self.state = self.root / "state"
@@ -165,15 +175,35 @@ for arg in "$@"; do
   esac
 done
 """)
+        self.write_command("gpg", """#!/bin/bash
+out=""
+input=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --output) out="$2"; shift 2 ;;
+    --passphrase-file|--cipher-algo) shift 2 ;;
+    -*) shift ;;
+    *) input="$1"; shift ;;
+  esac
+done
+cp "$input" "$out"
+""")
         self.write_command("sleep", '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TEST_SLEEPS"\n')
         if os.name == "nt":
             self.write_command("flock", "#!/bin/sh\nexit 0\n")
+            self.write_command("stat", """#!/bin/bash
+case "$3" in
+  */backup.passphrase) [ "$2" = '%a' ] && echo 600 || id -u ;;
+  *) echo 700 ;;
+esac
+""")
         script = (ROOT / "backup.sh").read_text(encoding="utf-8")
         for original, replacement in (
             ("/root/minecraft", shell_path(self.server)),
             ("/root/backups", shell_path(self.root / "backups")),
             ("/root/bouloulou/.telegram.env", shell_path(self.root / ".telegram.env")),
             ("/tmp/mc_backup.lock", shell_path(self.root / "backup.lock")),
+            ("/root/.config/bouloulou/backup.passphrase", shell_path(self.key)),
         ):
             script = script.replace(original, replacement)
         self.script = self.root / "backup.sh"
