@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 from tests.bot_harness import load_bot
+from tests.test_update_flow import shell_path, run
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -112,6 +113,112 @@ class BackupLockTests(unittest.TestCase):
         env = os.environ.copy()
         env["PATH"] = str(bin_dir) + os.pathsep + env.get("PATH", "")
         return script, env, ready, release
+
+
+class BackupServerStateTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = pathlib.Path(self.temp.name)
+        self.server = self.root / "minecraft"
+        self.server.mkdir()
+        (self.server / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
+        (self.root / ".telegram.env").write_text(
+            'BOT_TOKEN="123:dummy"\nCHAT_ID="-100111"\n', encoding="utf-8"
+        )
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        self.state = self.root / "state"
+        self.calls = self.root / "docker.calls"
+        self.env = os.environ.copy()
+        self.env["PATH"] = str(self.bin) + os.pathsep + self.env.get("PATH", "")
+        self.env["TEST_STATE"] = shell_path(self.state)
+        self.env["TEST_CALLS"] = shell_path(self.calls)
+        self.env["TEST_STOP_FAIL"] = "0"
+        self.env["TEST_START_FAIL"] = "0"
+        self.write_command("docker", """#!/bin/bash
+case "$1" in
+  inspect)
+    echo inspect >> "$TEST_CALLS"
+    [ "$(cat "$TEST_STATE")" != unknown ] || exit 1
+    [ "$(cat "$TEST_STATE")" = running ] && echo true || echo false ;;
+  compose)
+    echo "$2" >> "$TEST_CALLS"
+    case "$2" in
+      stop)
+        echo stopped > "$TEST_STATE"
+        [ "$TEST_STOP_FAIL" = 0 ] ;;
+      start|up)
+        [ "$TEST_START_FAIL" = 0 ] || exit 1
+        echo running > "$TEST_STATE" ;;
+      *) exit 3 ;;
+    esac ;;
+  *) exit 3 ;;
+esac
+""")
+        self.write_command("curl", '#!/bin/sh\necho \'{"ok":true}\'\n')
+        self.write_command("7z", """#!/bin/bash
+for arg in "$@"; do
+  case "$arg" in
+    */minecraft_*.7z) printf 'archive' > "$arg.001" ;;
+  esac
+done
+""")
+        if os.name == "nt":
+            self.write_command("flock", "#!/bin/sh\nexit 0\n")
+        script = (ROOT / "backup.sh").read_text(encoding="utf-8")
+        for original, replacement in (
+            ("/root/minecraft", shell_path(self.server)),
+            ("/root/backups", shell_path(self.root / "backups")),
+            ("/root/bouloulou/.telegram.env", shell_path(self.root / ".telegram.env")),
+            ("/tmp/mc_backup.lock", shell_path(self.root / "backup.lock")),
+        ):
+            script = script.replace(original, replacement)
+        self.script = self.root / "backup.sh"
+        self.script.write_text(script, encoding="utf-8")
+
+    def write_command(self, name, body):
+        target = self.bin / name
+        target.write_text(body, encoding="utf-8")
+        target.chmod(0o755)
+
+    def backup(self, state="running", **options):
+        self.state.write_text(state, encoding="utf-8")
+        self.env.update({key: str(value) for key, value in options.items()})
+        return run(["bash", shell_path(self.script), "--now"], self.root, env=self.env, timeout=20)
+
+    def docker_calls(self):
+        return self.calls.read_text(encoding="utf-8").splitlines() if self.calls.exists() else []
+
+    def test_running_server_is_restarted_once(self):
+        result = self.backup()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.docker_calls(), ["inspect", "stop", "start"])
+        self.assertEqual(self.state.read_text(encoding="utf-8").strip(), "running")
+
+    def test_stopped_server_stays_stopped(self):
+        result = self.backup("stopped")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.docker_calls(), ["inspect"])
+        self.assertEqual(self.state.read_text(encoding="utf-8").strip(), "stopped")
+
+    def test_unknown_state_fails_before_stop(self):
+        result = self.backup("unknown")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.docker_calls(), ["inspect"])
+        self.assertIn("state", result.stdout.lower())
+
+    def test_failed_or_interrupted_stop_recovers_running_server(self):
+        result = self.backup(TEST_STOP_FAIL=1)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.state.read_text(encoding="utf-8").strip(), "running")
+        self.assertEqual(self.docker_calls(), ["inspect", "stop", "inspect", "start"])
+
+    def test_failed_restart_is_reported(self):
+        result = self.backup(TEST_START_FAIL=1)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("restart", result.stdout.lower())
+        self.assertEqual(self.state.read_text(encoding="utf-8").strip(), "stopped")
 
 
 if __name__ == "__main__":

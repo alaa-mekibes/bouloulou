@@ -46,23 +46,39 @@ flock -n 9 || { log "Backup already running, aborting."; exit 1; }
 mkdir -p "$BACKUP_DIR"
 SNAP_DIR="$BACKUP_DIR/.snapshot"
 OUT_TMP=""
-SERVER_STOPPED=false
+SERVER_WAS_RUNNING=false
 START_TIME=$(date +%s)
 
-# Runs on any exit: restarts the server if needed, cleans temp files, reports failures
+# Runs on any exit: restores the original running state if needed
 cleanup() {
     local code=$?
-    if [ "$SERVER_STOPPED" = true ]; then
-        log "Starting server (cleanup)..."
-        (cd "$SERVER_DIR" && docker compose up -d) || log "Failed to start server"
+    local current_state=""
+    if [ "$SERVER_WAS_RUNNING" = true ]; then
+        if ! current_state=$(docker inspect -f '{{.State.Running}}' minecraft-server 2>/dev/null); then
+            log "Could not determine server state during cleanup; check Minecraft manually."
+            code=1
+        elif [ "$current_state" = false ]; then
+            log "Restarting server (cleanup)..."
+            if ! (cd "$SERVER_DIR" && docker compose start); then
+                log "Failed to restart server; check Minecraft manually."
+                code=1
+            fi
+        elif [ "$current_state" != true ]; then
+            log "Unknown server state during cleanup; check Minecraft manually."
+            code=1
+        fi
     fi
     rm -rf "$SNAP_DIR"
     if [ -n "$OUT_TMP" ]; then rm -rf "$OUT_TMP"; fi
     if [ "$code" -ne 0 ]; then
         tg_message "❌ <b>Minecraft backup FAILED</b>"$'\n'"Host: $(hostname)"$'\n'"Time: $(date '+%F %T')"$'\n'"Exit code: $code"$'\n'"Check: /root/backup.log"
     fi
+    trap - EXIT
+    exit "$code"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # ----- Advance warning, then wait -----
 if [ "$INSTANT" = true ]; then
@@ -94,18 +110,33 @@ mkdir -p "$SNAP_DIR" "$OUT_TMP"
 
 # ----- Stop server and take a fast snapshot -----
 cd "$SERVER_DIR"
-log "Stopping server (waiting for world save)..."
 STOP_TIME=$(date +%s)
-docker compose stop -t 120
-SERVER_STOPPED=true
+if ! INITIAL_STATE=$(docker inspect -f '{{.State.Running}}' minecraft-server 2>/dev/null); then
+    log "Could not determine server state; backup aborted."
+    exit 1
+fi
+case "$INITIAL_STATE" in
+    true)
+        SERVER_WAS_RUNNING=true
+        log "Stopping server (waiting for world save)..."
+        docker compose stop -t 120
+        ;;
+    false) log "Server was stopped; leaving it stopped." ;;
+    *)
+        log "Unknown server state: $INITIAL_STATE; backup aborted."
+        exit 1
+        ;;
+esac
 
 log "Copying snapshot..."
 cp -a "$SERVER_DIR" "$SNAP_DIR/"
 
-# ----- Start server right away -----
-log "Starting server..."
-docker compose up -d
-SERVER_STOPPED=false
+# ----- Restore original server state right away -----
+if [ "$SERVER_WAS_RUNNING" = true ]; then
+    log "Restarting server..."
+    docker compose start || { log "Failed to restart server."; exit 1; }
+    SERVER_WAS_RUNNING=false
+fi
 DOWNTIME=$(( $(date +%s) - STOP_TIME ))
 log "Server downtime: ${DOWNTIME}s"
 
