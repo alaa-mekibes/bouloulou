@@ -1,0 +1,17 @@
+image: ubuntu:24.04
+
+test:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_TAG'
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq bash git python3
+  script:
+    - python3 -B -m unittest discover -s tests -q
+    - find . -type f -name '*.sh' -print0 | xargs -0 -r bash -n
+    - find . -type f -name '*.py' -print0 | xargs -0 -r python3 -m py_compile
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        test "$(cat VERSION)" = "$CI_COMMIT_TAG"
+      fi
