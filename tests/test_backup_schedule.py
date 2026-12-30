@@ -21,6 +21,12 @@ class BackupScheduleSetupTests(unittest.TestCase):
         scripts_dir = self.project / "scripts"
         scripts_dir.mkdir()
         (scripts_dir / "backup.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+        helper = (ROOT / "scripts" / "backup_schedule.sh").read_text(encoding="utf-8")
+        (scripts_dir / "backup_schedule.sh").write_text(
+            helper.replace("/root/bouloulou", shell_path(self.project))
+                  .replace("/var/log/backup.log", shell_path(self.root / "backup.log")),
+            encoding="utf-8",
+        )
         self.key_dir = self.root / "keys"
         self.key = self.key_dir / "backup.passphrase"
         self.calls = self.root / "calls"
@@ -74,32 +80,48 @@ exit 1
     def cron_lines(self):
         return [l for l in self.cron.read_text().splitlines() if l.strip()]
 
-    def test_default_schedule_keeps_daily_backup_and_replaces_duplicates(self):
-        # language=1, bot autostart default, schedule default (empty -> daily)
-        result = self.launch(["1", "", ""])
+    def set_schedule(self, choice):
+        return run(["bash", shell_path(self.project / "scripts" / "backup_schedule.sh"),
+                    "set", choice], self.root, env=self.env)
+
+    def test_setup_preserves_existing_schedule_without_prompt(self):
+        result = self.launch(["1", "", "3"])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         lines = self.cron_lines()
         backup_lines = [l for l in lines if "backup.sh" in l]
-        self.assertEqual(len(backup_lines), 1)
+        self.assertEqual(len(backup_lines), 2)
         self.assertTrue(backup_lines[0].startswith("0 7 * * * "))
         self.assertIn("* * * * * /usr/bin/other", lines)
 
-    def test_weekly_schedule_replaces_existing_daily(self):
-        result = self.launch(["1", "", "2"])
+    def test_first_setup_defaults_daily_when_no_cron_job(self):
+        self.cron.write_text("* * * * * /usr/bin/other\n", encoding="utf-8")
+        result = self.launch(["1", "", "3"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(any(line.startswith("0 7 * * * ") for line in self.cron_lines()))
+
+    def test_reconfigure_preserves_disabled_backups(self):
+        (self.project / ".telegram.env").write_text("BOT_TOKEN=old\n", encoding="utf-8")
+        self.cron.write_text("* * * * * /usr/bin/other\n", encoding="utf-8")
+        result = self.launch(["1", "", "3"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.cron_lines(), ["* * * * * /usr/bin/other"])
+
+    def test_menu_weekly_schedule_replaces_existing_daily(self):
+        result = self.set_schedule("2")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         backup_lines = [l for l in self.cron_lines() if "backup.sh" in l]
         self.assertEqual(len(backup_lines), 1)
         self.assertTrue(backup_lines[0].startswith("0 7 * * 0 "))
 
-    def test_monthly_schedule_replaces_existing_daily(self):
-        result = self.launch(["1", "", "3"])
+    def test_menu_monthly_schedule_replaces_existing_daily(self):
+        result = self.set_schedule("3")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         backup_lines = [l for l in self.cron_lines() if "backup.sh" in l]
         self.assertEqual(len(backup_lines), 1)
         self.assertTrue(backup_lines[0].startswith("0 7 1 * * "))
 
-    def test_never_schedule_removes_existing_backup_job(self):
-        result = self.launch(["1", "", "4"])
+    def test_menu_never_schedule_removes_existing_backup_job(self):
+        result = self.set_schedule("4")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         backup_lines = [l for l in self.cron_lines() if "backup.sh" in l]
         self.assertEqual(backup_lines, [])

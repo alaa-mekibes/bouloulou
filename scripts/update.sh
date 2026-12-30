@@ -44,15 +44,16 @@ snapshot_system_files() {
 }
 
 restore_system_files() {
-  local path
+  local path failed=0
   for path in "${SYSTEM_FILES[@]:-}"; do
     if [ "$path" = "CRONTAB" ]; then
-      crontab "$SNAPSHOT_DIR/crontab" 2>/dev/null || true
+      crontab "$SNAPSHOT_DIR/crontab" || failed=1
     elif [ -n "$path" ] && [ -f "$SNAPSHOT_DIR/$(basename "$path")" ]; then
-      cp -a -- "$SNAPSHOT_DIR/$(basename "$path")" "$path" 2>/dev/null || true
+      cp -a -- "$SNAPSHOT_DIR/$(basename "$path")" "$path" || failed=1
     fi
   done
-  systemctl daemon-reload 2>/dev/null || true
+  systemctl daemon-reload || failed=1
+  return "$failed"
 }
 
 migrate_layout() {
@@ -97,9 +98,9 @@ rollback() {
     failed=1
   fi
   restore_files || failed=1
-  restore_system_files
+  restore_system_files || failed=1
   restore_executables
-  if [ "$SERVICE_INSTALLED" = 1 ]; then
+  if [ "$SERVICE_INSTALLED" = 1 ] && [ "$SERVICE_WAS_ACTIVE" = 1 ]; then
     systemctl daemon-reload || true
     if ! systemctl restart "$BOT_SERVICE"; then
       echo "[-] Rollback bot restart FAILED; inspect: systemctl status $BOT_SERVICE"
@@ -170,6 +171,16 @@ if [ ! -d .git ]; then
   exit 1
 fi
 
+if ! command -v flock >/dev/null 2>&1; then
+  echo "[-] flock is required to prevent concurrent updates."
+  exit 1
+fi
+exec {UPDATE_FD}> .git/bouloulou-update.lock
+if ! flock -n "$UPDATE_FD"; then
+  echo "[-] An update is already running."
+  exit 1
+fi
+
 if ! git remote get-url origin >/dev/null 2>&1; then
   echo "[-] Git remote 'origin' is missing. Cannot fetch releases."
   exit 1
@@ -236,6 +247,7 @@ USER_FILES=(
   "ambient_state.json"
   "fake_players.json"
   "backup_players.json"
+  "player_names.json"
   "backup.log"
 )
 
@@ -311,7 +323,7 @@ restore_files 1
 restore_executables
 migrate_layout
 
-if [ "$SERVICE_INSTALLED" = 1 ]; then
+if [ "$SERVICE_INSTALLED" = 1 ] && [ "$SERVICE_WAS_ACTIVE" = 1 ]; then
   echo "[+] Reloading systemd and restarting $BOT_SERVICE..."
   systemctl daemon-reload
   systemctl restart "$BOT_SERVICE"
@@ -322,13 +334,14 @@ if [ "$SERVICE_INSTALLED" = 1 ]; then
     fi
   fi
 else
-  echo "[i] Bot service is not installed; skipping service restart."
+  echo "[i] Bot service is absent or stopped; leaving it stopped."
 fi
 
 trap - EXIT INT TERM
 echo "=================================================="
 echo "[✓] Bouloulou is now at ${NEW_VERSION}."
 echo "    Snapshot: $SNAPSHOT_DIR"
+echo "    Close this menu and run bll again to load the new menu code."
 echo "    Release notes: https://github.com/alaa-mekibes/bouloulou/releases"
 echo "=================================================="
 }

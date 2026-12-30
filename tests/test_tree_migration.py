@@ -64,9 +64,15 @@ esac
         start = source.index("snapshot_system_files() {")
         end = source.index("bot_is_healthy() {")
         return (source[:start] + source[end:]) \
+            .replace(
+                "  chmod +x scripts/*.sh bot/bouloulou.py 2>/dev/null || true\n"
+                "  chmod +x manager.sh setup_server.sh setup_docker.sh setup_bot.sh restart_bot.sh remove_bot.sh command.sh backup.sh update.sh bouloulou.py 2>/dev/null || true\n",
+                "  chmod +x manager.sh setup_server.sh setup_docker.sh setup_bot.sh restart_bot.sh remove_bot.sh command.sh backup.sh update.sh 2>/dev/null || true\n"
+                "  chmod +x bouloulou.py 2>/dev/null || true\n",
+            ) \
             .replace("snapshot_system_files\n", "") \
             .replace("migrate_layout\n", "") \
-            .replace("  restore_system_files\n", "")
+            .replace("  restore_system_files || failed=1\n", "")
 
     def prepare_script(self, source):
         return (source
@@ -129,6 +135,8 @@ esac
         for name in ("manager.sh", "update.sh", "backup.sh", "bouloulou.py"):
             shutil.copyfile(ROOT / name, self.repo / name)
             (self.repo / name).chmod(0o755)
+        for name in ("manager.sh", "backup.sh", "update.sh"):
+            (self.repo / "scripts" / name).chmod(0o644)
         shutil.copyfile(ROOT / "bouloulou.service", self.repo / "bouloulou.service")
         (self.repo / "VERSION").write_text(tag + "\n", encoding="utf-8")
         self.git("add", ".")
@@ -155,14 +163,25 @@ esac
         for name in ("manager.sh", "update.sh", "backup.sh", "bouloulou.py",
                      "scripts/manager.sh", "scripts/backup.sh", "bot/bouloulou.py"):
             self.assertTrue((self.repo / name).is_file(), name)
-        self.assertIn("exec ./scripts/manager.sh", (self.repo / "manager.sh").read_text(encoding="utf-8"))
-        self.assertIn("exec ./scripts/backup.sh", (self.repo / "backup.sh").read_text(encoding="utf-8"))
+        self.assertIn("exec bash ./scripts/manager.sh", (self.repo / "manager.sh").read_text(encoding="utf-8"))
+        self.assertIn("exec bash ./scripts/backup.sh", (self.repo / "backup.sh").read_text(encoding="utf-8"))
+        self.assertIn("exec bash ./scripts/update.sh", (self.repo / "update.sh").read_text(encoding="utf-8"))
+        self.assertEqual((self.repo / "scripts" / "manager.sh").stat().st_mode & 0o111, 0)
         self.assertIn('"bot"', (self.repo / "bouloulou.py").read_text(encoding="utf-8"))
         # Legacy system paths remain functional through compatibility shims.
         self.assertIn('exec ./manager.sh', self.bll.read_text(encoding="utf-8"))
         self.assertIn('/bouloulou.py', self.service.read_text(encoding="utf-8"))
         self.assertIn(f'/bin/bash {shell_path(self.repo)}/backup.sh', self.crontab.read_text(encoding="utf-8"))
         self.assertIn('* * * * * /usr/bin/other', self.crontab.read_text(encoding="utf-8"))
+
+    def test_legacy_menu_shim_runs_nonexecutable_child(self):
+        self.commit_new_tree("v1.5.1")
+        child = self.repo / "scripts" / "manager.sh"
+        child.write_text("#!/bin/bash\nprintf 'menu reopened\\n'\n", encoding="utf-8")
+        child.chmod(0o644)
+        result = run(["bash", shell_path(self.repo / "manager.sh")], self.repo)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("menu reopened", result.stdout)
 
     def test_new_updater_migrates_legacy_system_paths_without_duplicate_cron(self):
         self.commit_new_tree("v1.5.0")

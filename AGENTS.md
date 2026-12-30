@@ -23,14 +23,15 @@ Bash manager + stdlib-only Python 3 Telegram bot around a Dockerized Minecraft s
 - `language/<code>/texts.json` and `responses.json` are **templates**, not runtime files. `scripts/setup_bot.sh` copies the chosen pair to `/root/bouloulou/`; the bot reads only those top-level copies, and re-running bot setup overwrites local edits.
 - Add a language by creating a folder with both JSON files; the setup menu derives its language list from folder names under `/root/bouloulou/language`.
 - Bot log parsing (join/leave/death/chat detection) uses English Minecraft log regexes; language files only change outgoing text.
-- Runtime/secret files, not in git: `.telegram.env` (credentials, read at import — missing file or `BOT_TOKEN`/`CHAT_ID` prevents startup), top-level `texts.json`, `responses.json`, `stats.json`, `state.json`, `tg_offset`, `ambient_state.json`, `fake_players.json`, `backup_players.json`, `backup.log`.
+- Runtime/secret files, not in git: `.telegram.env` (credentials, read at import — missing file or `BOT_TOKEN`/`CHAT_ID` prevents startup), top-level `texts.json`, `responses.json`, `stats.json`, `state.json`, `tg_offset`, `ambient_state.json`, `fake_players.json`, `backup_players.json`, `player_names.json`, `backup.log`.
 - `texts.json`, `responses.json`, `fake_players.json`, and `backup_players.json` are re-read on mtime change, and bad JSON keeps the last good values. `responses.json` is also written back as shuffle-bag/usage state.
 - Both the bot's `backup_running()` and `scripts/backup.sh` share `/tmp/mc_backup.lock`.
 
 ## Backups
 
-- `scripts/backup.sh` requires `7z` (`p7zip-full`), `gpg` (`gnupg`), and the root-only key `/root/.config/bouloulou/backup.passphrase`; it reads upload credentials from `.telegram.env` without sourcing them. `--now` skips the 900-second warning. It preserves the container's previous state, snapshots, then creates encrypted 45 MB split 7z archives in `/root/backups/minecraft_<date>/`, keeps 5, and uploads parts to Telegram.
-- `scripts/setup_bot.sh` schedules backups (daily/weekly/monthly/never), and `scripts/remove_bot.sh` removes the cron job. `scripts/restore_backup.sh` validates/decrypts parts in a temporary directory before replacing `/root/minecraft`.
+- `scripts/backup.sh` requires `7z` (`p7zip-full`); it reads Telegram notification credentials from `.telegram.env` without sourcing them. `--now` skips the 900-second warning. It preserves the container's previous state, snapshots, then creates one unencrypted `.7z` archive in `/root/backups/minecraft_<date>/`, keeps 5 new-format backups without deleting older formats, and sends only a Telegram filename notification (no archive upload).
+- `scripts/backup_schedule.sh` manages the backup cron job from menu 3 (`show`, `init`, `set`); `scripts/setup_bot.sh` initializes daily 07:00 only for fresh installs and preserves an existing schedule, including disabled, on reconfiguration. `scripts/remove_bot.sh` removes the cron job. `scripts/restore_backup.sh` validates/extracts only single unencrypted `.7z` archives in a temporary directory before replacing `/root/minecraft`. Historical encrypted/split backups and keys remain on disk but are unsupported by this restore.
+- `scripts/setup_server.sh` sets `PAUSE_WHEN_EMPTY_SECONDS: "-1"` for new servers. `bot/server_settings.py` changes only an existing `pause-when-empty-seconds=60` to `-1` and leaves missing, symlinked, custom, or duplicate settings untouched; the manager prints a restart notice after changing it.
 
 ## Verification
 

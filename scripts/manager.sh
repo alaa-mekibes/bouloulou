@@ -29,6 +29,11 @@ BOT_SERVICE="bouloulou.service"
 VERSION_FILE="$BOT_DIR/VERSION"
 BACKUP_PLAYERS_FILE="$BOT_DIR/backup_players.json"
 FAKE_PLAYERS_FILE="$BOT_DIR/fake_players.json"
+IDLE_PAUSE_NOTICE=""
+if [ -f "$MC_DIR/data/server.properties" ]; then
+    IDLE_PAUSE_NOTICE="$(python3 "$BOT_CODE_DIR/server_settings.py" \
+        "$MC_DIR/data/server.properties")" || echo "[-] Could not update Minecraft idle setting."
+fi
 
 # Pause utility to return home safely
 pause() {
@@ -281,9 +286,10 @@ backup_manager() {
         echo "=================================================="
         echo "1) Take Manual Backup Now (backup.sh)"
         echo "2) Browse & Restore Previous Backup from /root/backups"
-        echo "3) Back to Main Menu"
+        echo "3) Automatic Backup Schedule"
+        echo "4) Back to Main Menu"
         echo "--------------------------------------------------"
-        read -p "Select choice [1-3]: " BKP_CHOICE
+        read -p "Select choice [1-4]: " BKP_CHOICE
 
         case $BKP_CHOICE in
             1)
@@ -334,7 +340,18 @@ backup_manager() {
                     echo "[-] Restore did not complete. See the error above."
                 pause
                 ;;
-            3|*) break ;;
+            3)
+                bash "$SCRIPTS_DIR/backup_schedule.sh" show
+                echo "1) Daily (07:00)  2) Weekly (Sunday 07:00)"
+                echo "3) Monthly (day 1, 07:00)  4) Never  0) Cancel"
+                read -r -p "Select backup schedule [0-4]: " SCHEDULE_CHOICE
+                if [ "$SCHEDULE_CHOICE" != 0 ]; then
+                    bash "$SCRIPTS_DIR/backup_schedule.sh" set "$SCHEDULE_CHOICE" ||
+                        echo "[-] Backup schedule unchanged."
+                fi
+                pause
+                ;;
+            4|*) break ;;
         esac
     done
 }
@@ -487,6 +504,7 @@ while true; do
     check_bot_running && BOT_STATUS="RUNNING"
 
     echo " [Server: $MC_STATUS]  |  [Bot: $BOT_STATUS]"
+    [ -z "$IDLE_PAUSE_NOTICE" ] || echo "$IDLE_PAUSE_NOTICE"
     echo "=================================================="
     echo " 1) Server Status & Power Control"
     echo " 2) Interactive In-Game Console (rcon)"

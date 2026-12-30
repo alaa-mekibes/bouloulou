@@ -3,7 +3,6 @@ set -euo pipefail
 
 SERVER_DIR="/root/minecraft"
 BACKUP_DIR="/root/backups"
-KEY_FILE="/root/.config/bouloulou/backup.passphrase"
 
 fail() { echo "[-] $*" >&2; exit 1; }
 selected="${1:-}"
@@ -17,36 +16,13 @@ command -v 7z >/dev/null || fail "7z is required for restore (p7zip-full)."
 umask 077
 
 shopt -s nullglob
-encrypted=("$selected"/*.7z.[0-9][0-9][0-9].gpg)
-plaintext=("$selected"/*.7z.[0-9][0-9][0-9])
-if [ "${#encrypted[@]}" -gt 0 ]; then
-    [ "${#plaintext[@]}" -eq 0 ] || fail "Mixed encrypted and unencrypted archive parts."
-    command -v gpg >/dev/null || fail "gpg is required to decrypt this backup."
-    [ -s "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ] &&
-        [ "$(stat -c %a "$KEY_FILE" 2>/dev/null)" = 600 ] &&
-        [ "$(stat -c %u "$KEY_FILE" 2>/dev/null)" = "$(id -u)" ] &&
-        [ "$(stat -c %a "$(dirname "$KEY_FILE")" 2>/dev/null)" = 700 ] ||
-        fail "Missing or insecure encryption key: $KEY_FILE"
-    parts=("${encrypted[@]}")
-    base=$(basename "${parts[0]}")
-    base="${base%.gpg}"
-else
-    [ "${#plaintext[@]}" -gt 0 ] || fail "No archive volumes found."
-    echo "[!] WARNING: This historical backup is unencrypted; its server.properties may contain passwords."
-    parts=("${plaintext[@]}")
-    base=$(basename "${parts[0]}")
-fi
-[[ "$base" == *.7z.001 ]] || fail "First archive volume (.7z.001) is missing."
-base="${base%.001}"
-suffix=""
-[ "${#encrypted[@]}" -eq 0 ] || suffix=".gpg"
-for i in "${!parts[@]}"; do
-    expected=$(printf '%s.%03d' "$base" "$((i + 1))")
-    [ "$(basename "${parts[i]}")" = "$expected$suffix" ] ||
-        fail "Missing or unexpected archive volume: $expected"
-    [ -f "${parts[i]}" ] && [ ! -L "${parts[i]}" ] && [ -s "${parts[i]}" ] ||
-        fail "Empty or unsafe archive volume: ${parts[i]}"
-done
+archives=("$selected"/*.7z)
+legacy=("$selected"/*.7z.*)
+[ "${#archives[@]}" -eq 1 ] && [ "${#legacy[@]}" -eq 0 ] ||
+    fail "Restore supports only a single unencrypted .7z archive."
+first="${archives[0]}"
+[ -f "$first" ] && [ ! -L "$first" ] && [ -s "$first" ] ||
+    fail "Empty or unsafe archive volume: $first"
 
 work=$(mktemp -d "$(dirname "$SERVER_DIR")/.bouloulou-restore.XXXXXX")
 original_moved=false
@@ -75,20 +51,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-mkdir -m 700 "$work/volumes" "$work/extract"
-if [ "${#encrypted[@]}" -gt 0 ]; then
-    for part in "${parts[@]}"; do
-        gpg --batch --yes --pinentry-mode loopback --no-symkey-cache \
-            --passphrase-file "$KEY_FILE" --output "$work/volumes/$(basename "${part%.gpg}")" \
-            --decrypt "$part" || fail "Decryption failed: $(basename "$part"). Old world unchanged."
-    done
-    first="$work/volumes/$base.001"
-else
-    for part in "${parts[@]}"; do
-        cp -- "$part" "$work/volumes/"
-    done
-    first="$work/volumes/$base.001"
-fi
+mkdir -m 700 "$work/extract"
 7z t "$first" >/dev/null || fail "Archive test failed; old world unchanged."
 7z x "$first" "-o$work/extract" -y >/dev/null ||
     fail "Archive extraction failed; old world unchanged."

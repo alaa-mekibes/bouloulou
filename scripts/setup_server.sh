@@ -147,6 +147,7 @@ services:
       LEVEL_NAME: "$WORLD_NAME"
       SEED: "$WORLD_SEED"
       MAX_PLAYERS: "$MAX_PLAYERS"
+      PAUSE_WHEN_EMPTY_SECONDS: "-1"
     volumes:
       - ./data:/data
 EOF

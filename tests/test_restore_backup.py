@@ -20,10 +20,6 @@ class RestoreSafetyTests(unittest.TestCase):
         self.server = self.root / "minecraft"
         self.server.mkdir()
         (self.server / "original-world").write_bytes(b"preserve original")
-        self.key = self.root / "config" / "backup.passphrase"
-        self.key.parent.mkdir(mode=0o700)
-        self.key.write_text("fixture-key-for-tests\n")
-        self.key.chmod(0o600)
         self.bin = self.root / "bin"
         self.bin.mkdir()
         self.env = dict(os.environ)
@@ -38,27 +34,21 @@ case "$1" in
     printf 'services: {}\\n' > "$dest/minecraft/docker-compose.yml" ;;
 esac
 """)
-        self.command("gpg", "#!/bin/bash\nexit 2\n")
         self.command("docker", """#!/bin/bash
 case "$1" in
   inspect) echo true ;;
   compose) exit 0 ;;
 esac
 """)
-        if os.name == "nt":
-            self.command("stat", """#!/bin/bash
-case "$3" in */backup.passphrase) [ "$2" = '%a' ] && echo 600 || id -u ;; *) echo 700 ;; esac
-""")
         self.archive = self.backups / "minecraft_2026-12-29_09-00"
         self.archive.mkdir()
-        (self.archive / "minecraft.7z.001.gpg").write_bytes(b"encrypted")
+        (self.archive / "minecraft.7z").write_bytes(b"archive")
         self.script = self.root / "restore_backup.sh"
         if (ROOT / "scripts" / "restore_backup.sh").exists():
             source = (ROOT / "scripts" / "restore_backup.sh").read_text(encoding="utf-8")
             for original, replacement in (
                 ("/root/minecraft", shell_path(self.server)),
                 ("/root/backups", shell_path(self.backups)),
-                ("/root/.config/bouloulou/backup.passphrase", shell_path(self.key)),
             ):
                 source = source.replace(original, replacement)
             self.script.write_text(source, encoding="utf-8")
@@ -85,38 +75,52 @@ case "$3" in */backup.passphrase) [ "$2" = '%a' ] && echo 600 || id -u ;; *) ech
         self.assertNotEqual(result.returncode, 0)
         self.original_world()
 
-    def test_wrong_key_does_not_change_world(self):
-        result = self.restore()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("decryption failed", result.stderr.lower())
+    def test_single_archive_is_validated_before_confirmation(self):
+        result = self.restore(confirm="n\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("cancelled", result.stdout.lower())
         self.original_world()
 
-    def test_missing_middle_volume_does_not_change_world(self):
-        (self.archive / "minecraft.7z.003.gpg").write_bytes(b"encrypted")
+    def test_unsupported_archive_formats_are_rejected_without_deletion(self):
+        for filename in ("minecraft.7z.gpg", "minecraft.7z.001",
+                         "minecraft.7z.001.gpg"):
+            with self.subTest(filename=filename):
+                (self.archive / "minecraft.7z").unlink(missing_ok=True)
+                legacy = self.archive / filename
+                legacy.write_bytes(b"legacy")
+                result = self.restore()
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("single", result.stderr.lower())
+                self.assertEqual(legacy.read_bytes(), b"legacy")
+                self.original_world()
+                legacy.unlink()
+                (self.archive / "minecraft.7z").write_bytes(b"archive")
+
+    def test_mixed_formats_are_rejected(self):
+        legacy = self.archive / "minecraft.7z.001.gpg"
+        legacy.write_bytes(b"old")
         result = self.restore()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("missing or unexpected", result.stderr.lower())
+        self.assertIn("single", result.stderr.lower())
+        self.assertEqual(legacy.read_bytes(), b"old")
         self.original_world()
 
-    def test_truncated_part_does_not_change_world(self):
-        (self.archive / "minecraft.7z.001.gpg").write_bytes(b"")
+    def test_truncated_single_archive_does_not_change_world(self):
+        (self.archive / "minecraft.7z").write_bytes(b"")
         result = self.restore()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("empty or unsafe", result.stderr.lower())
         self.original_world()
 
-    def test_legacy_plaintext_requires_explicit_warning(self):
-        (self.archive / "minecraft.7z.001.gpg").unlink()
-        (self.archive / "minecraft.7z.001").write_bytes(b"legacy")
-        result = self.restore(confirm="n\n")
-        self.assertIn("unencrypted", result.stdout.lower())
+    def test_symlinked_archive_does_not_change_world(self):
+        (self.archive / "minecraft.7z").unlink()
+        (self.archive / "minecraft.7z").symlink_to(self.server / "original-world")
+        result = self.restore()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("empty or unsafe", result.stderr.lower())
         self.original_world()
 
     def test_extraction_failure_preserves_original_world(self):
-        self.command("gpg", """#!/bin/bash
-while [ "$1" != --output ]; do shift; done
-printf 'archive' > "$2"
-""")
         self.command("7z", "#!/bin/bash\nexit 3\n")
         result = self.restore()
         self.assertNotEqual(result.returncode, 0)
@@ -124,10 +128,6 @@ printf 'archive' > "$2"
         self.original_world()
 
     def test_failed_swap_recovers_old_world(self):
-        self.command("gpg", """#!/bin/bash
-while [ "$1" != --output ]; do shift; done
-printf 'archive' > "$2"
-""")
         self.command("docker", """#!/bin/bash
 case "$1" in
   inspect) echo false ;;
@@ -150,10 +150,6 @@ esac
 
     @unittest.skipUnless(os.name == "posix", "requires POSIX signal handling")
     def test_sigterm_during_swap_recovers_old_world(self):
-        self.command("gpg", """#!/bin/bash
-while [ "$1" != --output ]; do shift; done
-printf 'archive' > "$2"
-""")
         self.command("docker", """#!/bin/bash
 case "$1" in inspect) echo false ;; compose) exit 0 ;; esac
 """)

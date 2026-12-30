@@ -62,6 +62,8 @@ class BotWorldStatsTests(unittest.TestCase):
         commands = json.loads(api.call_args.args[1]["commands"])
         self.assertNotIn("weekly", {command["command"] for command in commands})
         self.assertNotIn("weekly", {button["callback_data"] for row in buttons for button in row})
+        self.assertIn("players", {command["command"] for command in commands})
+        self.assertIn("players:1", {button["callback_data"] for row in buttons for button in row})
 
     def test_old_weekly_callback_does_not_send_a_report(self):
         cb = {"id": "cb", "data": "weekly", "message": {
@@ -77,7 +79,8 @@ class BotWorldStatsTests(unittest.TestCase):
     def test_stats_commands_do_not_write_snapshots(self):
         with mock.patch.object(self.bot, "vanilla_stats", return_value={
             "alaa": {"deaths": 1},
-        }), mock.patch.object(self.bot.mc_stats, "write_snapshot", create=True) as write_snapshot, \
+        }), mock.patch.object(self.bot, "vanilla_stats_dir", return_value="fixture"), \
+             mock.patch.object(self.bot.mc_stats, "write_snapshot", create=True) as write_snapshot, \
                 mock.patch.object(self.bot, "txt", side_effect=lambda key, **fields: key):
             self.bot.text_top("deaths")
             self.bot.text_player("alaa")

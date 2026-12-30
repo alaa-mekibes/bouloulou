@@ -38,6 +38,9 @@ class UpdateFlowTests(unittest.TestCase):
         source = (ROOT / "scripts" / "update.sh").read_text(encoding="utf-8")
         source = source.replace('/root/bouloulou-backups', shell_path(self.backups))
         source = source.replace('/root/bouloulou', shell_path(self.repo))
+        source = source.replace('/usr/local/bin/bll', shell_path(self.root / "bll"))
+        source = source.replace('/etc/systemd/system/bouloulou.service',
+                                shell_path(self.root / "bouloulou.service"))
         source = source.replace('if [ "$EUID" -ne 0 ]; then', 'if false; then')
         self.updater = source
         self.env = os.environ.copy()
@@ -90,6 +93,13 @@ case "$1" in
 esac
 """)
         self.write_executable("sleep", "#!/bin/bash\nexit 0\n")
+        self.write_executable("crontab", f"""#!/bin/bash
+case "$1" in
+  -l) [ -f "{shell_path(self.root / 'crontab')}" ] && cat "{shell_path(self.root / 'crontab')}" ;;
+  -) cat > "{shell_path(self.root / 'crontab')}" ;;
+  *) cp "$1" "{shell_path(self.root / 'crontab')}" ;;
+esac
+""")
         if os.name == "nt":
             self.write_executable("python3", '#!/bin/bash\npy -3 -m py_compile "$(cygpath -w "$3")"\n')
         for args in (["init", "-q"], ["config", "user.name", "Test"],
@@ -98,7 +108,7 @@ esac
                      ["config", "core.fileMode", "true"]):
             self.git(*args)
         (self.repo / ".gitignore").write_text(
-            "/.telegram.env\n/texts.json\n/responses.json\n/state.json\n/stats_history/\n",
+            "/.telegram.env\n/texts.json\n/responses.json\n/state.json\n/player_names.json\n/stats_history/\n",
             encoding="utf-8",
         )
         self.commit_release("v1.4.0", "#!/bin/bash\necho old\n")
@@ -110,6 +120,7 @@ esac
             "texts.json": b'{"custom":true}\n',
             "responses.json": b'{"lines":[]}\n',
             "state.json": b'{"state":1}\n',
+            "player_names.json": b'{"old":{"name":"Stored"}}\n',
         }
         for name, data in self.files.items():
             (self.repo / name).write_bytes(data)
@@ -154,6 +165,29 @@ esac
         result = self.update()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.1"))
+        self.assert_user_files_intact()
+
+    def test_update_refuses_when_lock_is_held(self):
+        self.write_executable("flock", "#!/bin/bash\nexit 1\n")
+        result = self.update()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("already running", result.stdout)
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.git("rev-parse", "v1.4.0"))
+        self.assert_user_files_intact()
+
+    def test_stopped_bot_is_not_started_by_update(self):
+        self.env["TEST_ACTIVE"] = "0"
+        self.write_executable("systemctl", """#!/bin/bash
+case "$1" in
+  cat|daemon-reload) exit 0 ;;
+  is-active) exit 3 ;;
+  restart) echo restart >> "$TEST_STATE.calls"; exit 0 ;;
+  show) echo 0 ;;
+esac
+""")
+        result = self.update()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.root / "service.calls").exists())
         self.assert_user_files_intact()
 
     def test_concurrent_client_file_change_is_not_overwritten(self):

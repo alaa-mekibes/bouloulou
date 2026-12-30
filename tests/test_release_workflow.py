@@ -7,7 +7,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 class ReleaseWorkflowTests(unittest.TestCase):
     def test_release_version_consistent(self):
-        version = "v1.5.0"
+        version = "v1.5.1"
         self.assertEqual((ROOT / "VERSION").read_text(encoding="utf-8").strip(), version)
         self.assertIn(f'RELEASE_TAG="{version}"', (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8"))
         for name in ("README.md", "README.ar.md"):

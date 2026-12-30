@@ -72,7 +72,7 @@ class McStatsTests(unittest.TestCase):
         data = mc_stats.load_player_stats(self.stats_dir, self.usercache)
 
         self.assertEqual(
-            data["alaa"],
+            {key: value for key, value in data["alaa"].items() if not key.startswith("_")},
             {
                 "deaths": 7,
                 "playtime_ticks": 36000,
@@ -91,9 +91,9 @@ class McStatsTests(unittest.TestCase):
         self.assertEqual(data["chemsou_"]["deaths"], 3)
         self.assertEqual(data["chemsou_"]["mined"], 0)
 
-    def test_load_player_stats_skips_unknown_uuids_and_bad_files(self):
+    def test_load_player_stats_keeps_unnamed_and_broken_players(self):
         self.write_player(UUID, self.sample_payload())
-        unknown = self.root / "unknown.json"
+        unknown = self.stats_dir / f"{OTHER_UUID}.json"
         unknown.write_text("not json", encoding="utf-8")
         (self.stats_dir / "00000000-0000-0000-0000-000000000000.json").write_text(
             json.dumps({"stats": {"minecraft:custom": {"minecraft:deaths": 99}}}),
@@ -102,8 +102,54 @@ class McStatsTests(unittest.TestCase):
 
         data = mc_stats.load_player_stats(self.stats_dir, self.usercache)
 
-        self.assertEqual(set(data), {"alaa"})
+        self.assertEqual(set(data), {"alaa", "chemsou_", "00000000"})
         self.assertEqual(data["alaa"]["deaths"], 7)
+        self.assertEqual(data["00000000"]["deaths"], 99)
+        self.assertEqual(data["chemsou_"]["_status"], "unavailable")
+
+    def test_one_player_per_valid_uuid_even_with_broken_json(self):
+        self.usercache.write_text("[]", encoding="utf-8")
+        uuids = [f"00000000-0000-4000-8000-{number:012x}" for number in range(11)]
+        for uuid in uuids:
+            self.write_player(uuid, self.sample_payload())
+        (self.stats_dir / f"{uuids[-1]}.json").write_text("{", encoding="utf-8")
+        (self.stats_dir / "not-a-uuid.json").write_text("{}", encoding="utf-8")
+
+        data = mc_stats.load_player_stats(self.stats_dir, self.usercache)
+
+        self.assertEqual(len(data), 11)
+        self.assertEqual({player["_uuid"] for player in data.values()}, set(uuids))
+        broken = next(player for player in data.values() if player["_uuid"] == uuids[-1])
+        self.assertEqual(broken["_status"], "unavailable")
+
+    def test_play_time_uses_modern_key_when_both_exist(self):
+        self.write_player(UUID, {"stats": {"minecraft:custom": {
+            "minecraft:play_time": 2400, "minecraft:play_one_minute": 1200}}})
+        self.assertEqual(mc_stats.load_player_stats(self.stats_dir, self.usercache)
+                         ["alaa"]["playtime_ticks"], 2400)
+
+    def test_play_time_uses_earlier_namespaced_key(self):
+        self.write_player(UUID, {"stats": {"minecraft:custom": {
+            "minecraft:play_one_minute": 1200}}})
+        self.assertEqual(mc_stats.load_player_stats(self.stats_dir, self.usercache)
+                         ["alaa"]["playtime_ticks"], 1200)
+
+    def test_flat_legacy_stats_are_in_ticks_and_centimeters(self):
+        self.write_player(UUID, {
+            "stat.playOneMinute": 1200, "stat.deaths": 2,
+            "stat.mobKills": 3, "stat.playerKills": 1,
+            "stat.walkOneCm": 100, "stat.sprintOneCm": 50})
+        player = mc_stats.load_player_stats(self.stats_dir, self.usercache)["alaa"]
+        self.assertEqual(player["playtime_ticks"], 1200)
+        self.assertEqual(player["distance_cm"], 150)
+        self.assertEqual(player["deaths"], 2)
+        self.assertEqual(player["mob_kills"], 3)
+        self.assertEqual(player["_status"], "supported")
+
+    def test_unknown_stats_format_keeps_player(self):
+        self.write_player(UUID, {"unfamiliar": {"time": 12}})
+        player = mc_stats.load_player_stats(self.stats_dir, self.usercache)["alaa"]
+        self.assertEqual(player["_status"], "unsupported")
 
     def test_top_players_sorts_filters_zero_and_limits(self):
         data = {
@@ -165,7 +211,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn("value=12", out)
         self.assertNotIn("name=alaa", out)
         self.assertIn(
-            "stats.top.empty",
+            "stats.top.no_metric",
             mc_stats.render_top(self.data, "mined", self.t, page=1, size=10),
         )
 
@@ -223,6 +269,29 @@ class RenderTests(unittest.TestCase):
         self.assertIn("value=7", out)
         self.assertIn("stats.profile.not_found",
                       mc_stats.render_profile(self.data, "nobody", self.t))
+
+    def test_player_list_includes_zero_and_unavailable_players_on_pages(self):
+        data = {f"player{i:02}": {"deaths": 0} for i in range(11)}
+        data["player10"]["_status"] = "unavailable"
+        out = mc_stats.render_players(data, self.t, page=2, size=10)
+        self.assertIn("name=player10", out)
+        self.assertIn("page=2", out)
+        self.assertIn("pages=2", out)
+        self.assertIn("stats.players.unavailable", out)
+
+    def test_profile_reports_unavailable_or_unsupported_not_zero(self):
+        self.data["alaa"]["_status"] = "unavailable"
+        self.data["alaa"]["_updated"] = 0
+        out = mc_stats.render_profile(self.data, "alaa", self.t)
+        self.assertIn("stats.profile.unavailable", out)
+        self.assertNotIn("stats.profile.row", out)
+        self.assertIn("1970-01-01", out)
+        self.data["alaa"]["_status"] = "unsupported"
+        self.assertIn("stats.profile.unsupported",
+                      mc_stats.render_profile(self.data, "alaa", self.t))
+
+    def test_player_list_empty_has_clear_message(self):
+        self.assertIn("stats.players.empty", mc_stats.render_players({}, self.t))
 
 if __name__ == "__main__":
     unittest.main()

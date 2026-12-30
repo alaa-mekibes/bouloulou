@@ -6,41 +6,13 @@ if [ "$EUID" -ne 0 ]; then
   exit 1
 fi
 
-KEY_FILE="/root/.config/bouloulou/backup.passphrase"
-KEY_DIR=$(dirname "$KEY_FILE")
 umask 077
-if ! mkdir -p -m 700 "$KEY_DIR"; then
-    echo "[-] Could not create encryption key directory: $KEY_DIR"
-    exit 1
-fi
-if [ -L "$KEY_DIR" ] ||
-   [ "$(stat -c %a "$KEY_DIR" 2>/dev/null)" != 700 ] ||
-   [ "$(stat -c %u "$KEY_DIR" 2>/dev/null)" != "$(id -u)" ]; then
-    echo "[-] Encryption key directory must be owned by root with mode 0700: $KEY_DIR"
-    exit 1
-fi
-if [ ! -e "$KEY_FILE" ] && [ ! -L "$KEY_FILE" ]; then
-    TEMP_KEY=$(mktemp "$KEY_DIR/.backup.passphrase.XXXXXXXX") || {
-        echo "[-] Could not create encryption key file."
-        exit 1
-    }
-    if ! (set -o pipefail; head -c 48 /dev/urandom | base64 > "$TEMP_KEY") ||
-       [ ! -s "$TEMP_KEY" ] || ! ln "$TEMP_KEY" "$KEY_FILE"; then
-        rm -f "$TEMP_KEY"
-        echo "[-] Could not safely provision encryption key; bot setup stopped."
-        exit 1
-    fi
-    rm -f "$TEMP_KEY"
-fi
-if [ ! -f "$KEY_FILE" ] || [ ! -s "$KEY_FILE" ] || [ -L "$KEY_FILE" ] ||
-   [ "$(stat -c %a "$KEY_FILE" 2>/dev/null)" != 600 ] ||
-   [ "$(stat -c %u "$KEY_FILE" 2>/dev/null)" != "$(id -u)" ]; then
-    echo "[-] Missing or insecure encryption key at $KEY_FILE (must be root-owned 0600 regular file)."
-    exit 1
-fi
-echo "[i] Keep an offline copy of $KEY_FILE. Without it, encrypted backups cannot be restored."
-
 echo "[+] Starting Telegram Bot setup..."
+if [ -f "/root/bouloulou/.telegram.env" ]; then
+    BOT_WAS_CONFIGURED=1
+else
+    BOT_WAS_CONFIGURED=0
+fi
 
 # 1. Dynamic Language Selection from 'language' directory
 LANG_BASE_DIR="/root/bouloulou/language"
@@ -152,40 +124,8 @@ echo "[i] Working directory: $PROJECT_DIR"
 echo "[i] Auto-start on boot: $BOT_AUTOSTART_LABEL"
 echo "=================================================="
 
-# 6. Backup schedule (default: daily 07:00 AM)
-echo "=================================================="
-echo "           Backup Schedule"
-echo "=================================================="
-echo "1) Daily (07:00 AM)"
-echo "2) Weekly (Sunday 07:00 AM)"
-echo "3) Monthly (1st day 07:00 AM)"
-echo "4) Never (disable automatic backup)"
-echo "--------------------------------------------------"
-read -p "Select backup schedule [1-4, default 1]: " SCHEDULE_CHOICE
-
-BACKUP_SCRIPT="/root/bouloulou/scripts/backup.sh"
-case "${SCHEDULE_CHOICE:-1}" in
-    2) CRON_SCHEDULE="0 7 * * 0"; SCHEDULE_LABEL="Weekly (Sunday 07:00 AM)" ;;
-    3) CRON_SCHEDULE="0 7 1 * *"; SCHEDULE_LABEL="Monthly (1st day 07:00 AM)" ;;
-    4) CRON_SCHEDULE="";        SCHEDULE_LABEL="Never (automatic backup disabled)" ;;
-    *) CRON_SCHEDULE="0 7 * * *"; SCHEDULE_LABEL="Daily (07:00 AM)" ;;
-esac
-
-if [ ! -f "$BACKUP_SCRIPT" ]; then
-    echo "[-] Warning: $BACKUP_SCRIPT not found. Skipping cron setup."
-else
-    chmod +x "$BACKUP_SCRIPT"
-    CURRENT_CRONTAB="$(crontab -l 2>/dev/null || true)"
-    CLEAN_CRONTAB="$(printf '%s\n' "$CURRENT_CRONTAB" | grep -Fv -e "$BACKUP_SCRIPT" -e "/root/bouloulou/backup.sh" || true)"
-    if [ -n "$CRON_SCHEDULE" ]; then
-        CRON_JOB="$CRON_SCHEDULE /bin/bash $BACKUP_SCRIPT >> /var/log/backup.log 2>&1"
-        printf '%s\n%s\n' "$CLEAN_CRONTAB" "$CRON_JOB" | sed '/^$/d' | crontab -
-        echo "[✓] Automatic backup scheduled: $SCHEDULE_LABEL."
-    else
-        printf '%s\n' "$CLEAN_CRONTAB" | sed '/^$/d' | crontab -
-        echo "[✓] Automatic backup disabled. Existing backup cron jobs removed."
-    fi
-fi
+# 6. New installs default to daily backups; reconfiguration preserves cron.
+bash "$PROJECT_DIR/scripts/backup_schedule.sh" init "$BOT_WAS_CONFIGURED" || exit 1
 
 # 7. In-game !backup permissions (default: restricted, never silently allow everyone)
 echo "=================================================="

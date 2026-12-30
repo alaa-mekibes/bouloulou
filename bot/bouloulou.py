@@ -27,6 +27,7 @@ MINECRAFT_PATH = "/root/minecraft/data"
 BASE_DIR = "/root/bouloulou"
 MC_WORLD_STATS = f"{MINECRAFT_PATH}/world/stats"
 MC_USERCACHE = f"{MINECRAFT_PATH}/usercache.json"
+PLAYER_NAMES_FILE = f"{BASE_DIR}/player_names.json"
 RESPONSES_FILE = f"{BASE_DIR}/responses.json"
 TEXTS_FILE = f"{BASE_DIR}/texts.json"                    # all bot texts (change language here only)
 BACKUP_PLAYERS_FILE = f"{BASE_DIR}/backup_players.json"  # in-game names allowed to run !backup
@@ -458,13 +459,14 @@ def menu_buttons():
          {"text": txt("menu.btn_roast"), "callback_data": "roast"}],
         [{"text": txt("menu.btn_lastbackup"), "callback_data": "lastbackup"}],
         [{"text": txt("menu.btn_top"), "callback_data": "top"}],
+        [{"text": stats_t("stats.players.button"), "callback_data": "players:1"}],
     ]
 
 
 def register_commands():
-    cmds = [(c, txt(f"cmd.{c}")) for c in
+    cmds = [(c, stats_t(f"cmd.{c}")) for c in
             ("menu", "online", "status", "deaths", "top", "player",
-             "compare", "rank", "myprofile", "roast", "say", "lastbackup",
+              "players", "compare", "rank", "myprofile", "roast", "say", "lastbackup",
              "backup", "cancel")]
     tg_api("setMyCommands", {"commands": json.dumps(
         [{"command": c, "description": d} for c, d in cmds])})
@@ -596,32 +598,44 @@ _vanilla_cache = {"signature": None, "data": {}}
 
 
 def vanilla_stats_dir():
-    candidates = [MC_WORLD_STATS] + sorted(glob.glob(f"{MINECRAFT_PATH}/*/stats"))
-    for path in candidates:
-        if not os.path.isdir(path):
-            continue
-        try:
-            if any(f.endswith(".json") for f in os.listdir(path)):
-                return path
-        except OSError:
-            continue
-    return MC_WORLD_STATS
+    stats_dir, _, _ = mc_stats.discover_world_paths(MINECRAFT_PATH, log=log)
+    return str(stats_dir) if stats_dir is not None else None
 
 
 def vanilla_stats():
     """Read vanilla stats, cached until a stats file or usercache changes."""
-    stats_dir = vanilla_stats_dir()
+    stats_dir, player_data_dir, _ = mc_stats.discover_world_paths(MINECRAFT_PATH, log=log)
+    if stats_dir is None:
+        _vanilla_cache["signature"] = None
+        _vanilla_cache["data"] = {}
+        return {}
+    server_root = os.path.dirname(MINECRAFT_PATH)
+    name_sources = (
+        MC_USERCACHE, PLAYER_NAMES_FILE,
+        *(os.path.join(root, filename)
+          for root in (server_root, MINECRAFT_PATH)
+          for filename in ("usercache.json", "whitelist.json", "ops.json", "banned-players.json")),
+    )
     try:
         files = tuple(sorted(
             (f, os.path.getmtime(os.path.join(stats_dir, f)))
             for f in os.listdir(stats_dir) if f.endswith(".json")))
-        signature = (stats_dir, files,
-                     os.path.getmtime(MC_USERCACHE) if os.path.exists(MC_USERCACHE) else None)
+        player_files = tuple(sorted(
+            (f, os.path.getmtime(os.path.join(player_data_dir, f)))
+            for f in os.listdir(player_data_dir) if f.endswith(".dat")
+        )) if player_data_dir is not None else ()
+        signature = (str(stats_dir), files, player_files, tuple(
+            os.path.getmtime(path) if os.path.exists(path) else None
+            for path in name_sources))
     except OSError:
         signature = None
-    if signature != _vanilla_cache["signature"]:
-        _vanilla_cache["data"] = mc_stats.load_player_stats(stats_dir, MC_USERCACHE)
-        _vanilla_cache["signature"] = signature
+    if signature != _vanilla_cache["signature"] or any(
+            player.get("_status") == "unavailable"
+            for player in _vanilla_cache["data"].values()):
+        _vanilla_cache["data"] = mc_stats.load_player_stats(
+            stats_dir, MC_USERCACHE, server_root=server_root,
+            player_data_dir=player_data_dir, saved_names_path=PLAYER_NAMES_FILE)
+        _vanilla_cache["signature"] = None if signature is None else signature
     return _vanilla_cache["data"]
 
 
@@ -629,7 +643,24 @@ def stats_t(key, **fields):
     for field in ("name", "first", "second"):
         if field in fields:
             fields[field] = esc(fields[field])
-    return txt(key, **fields)
+    value = txt(key, **fields)
+    if value == key:
+        fallbacks = {
+            "stats.players.empty": "No player stats yet.",
+            "stats.players.title": "Players with stats · {page}/{pages}",
+            "stats.players.row": "• {name}",
+            "stats.players.unavailable": " (stats unavailable)",
+            "stats.players.unsupported": " (stats not supported)",
+            "stats.players.button": "Players with stats",
+            "cmd.players": "List every player with stats",
+            "stats.profile.unavailable": "Stats unavailable; will retry when the file is readable.",
+            "stats.profile.unsupported": "Stats not supported for this format.",
+            "stats.profile.updated": "Last updated: {when} (the server writes stats periodically).",
+            "stats.top.no_metric": "No recorded {metric} yet.",
+        }
+        if key in fallbacks:
+            return fallbacks[key].format(**fields)
+    return value
 
 
 def callback_note(metric, actor):
@@ -650,10 +681,10 @@ def backup_running():
 
 
 def missing_backup_tools_message():
-    command = "sudo apt install python3 p7zip-full gnupg"
+    command = "sudo apt install python3 p7zip-full"
     message = txt("backup.missing_tools", command=command)
-    if message == "backup.missing_tools":
-        return f"Backups require 7z and gpg. Run: {command}"
+    if message == "backup.missing_tools" or "gpg" in message.lower():
+        return f"Backups require 7z. Run: {command}"
     return message
 
 
@@ -664,7 +695,7 @@ def request_backup(who):
             return "countdown"
         if backup_running():
             return "busy"
-        if not shutil.which("7z") or not shutil.which("gpg"):
+        if not shutil.which("7z"):
             return "missing_tools"
         countdown_active = True
     cancel_event.clear()
@@ -773,6 +804,8 @@ def text_top(arg, page=1):
     metric = TOP_METRIC_ALIASES.get((arg or "deaths").strip().lower())
     if metric is None:
         return txt("stats.usage_top")
+    if vanilla_stats_dir() is None:
+        return stats_t("stats.players.empty")
     return mc_stats.render_top(vanilla_stats(), metric, stats_t, page=page)
 
 
@@ -781,6 +814,10 @@ def text_player(arg):
     if not name:
         return txt("stats.usage_player")
     return mc_stats.render_profile(vanilla_stats(), name, stats_t)
+
+
+def text_players(page=1):
+    return mc_stats.render_players(vanilla_stats(), stats_t, page=page)
 
 
 def text_compare(arg):
@@ -897,6 +934,13 @@ def handle_tg(upd, m):
             send_top_menu(chat)
     elif head == "/player":
         tg_send(text_player(arg), chat, html_mode=True)
+    elif head == "/players":
+        page = int(arg) if len(arg) <= 6 and arg.isdecimal() and int(arg) > 0 else 1
+        stats = vanilla_stats()
+        _, current, total = mc_stats.paginate(sorted(stats), page)
+        tg_send(mc_stats.render_players(stats, stats_t, page=current), chat,
+                buttons=bot_ui.player_page_buttons(stats_t, current, total),
+                html_mode=True)
     elif head == "/compare":
         tg_send(text_compare(arg), chat, html_mode=True)
     elif head == "/rank":
@@ -935,7 +979,15 @@ def handle_callback(cb):
     tg_answer_callback(cb["id"])
 
     parsed_top = bot_ui.parse_top_callback(data)
-    if data in ("top", "top:menu") or (parsed_top and parsed_top[0] == "menu"):
+    if (data.startswith("players:") and 0 < len(data[8:]) <= 6 and
+            data[8:].isdecimal() and int(data[8:]) > 0):
+        page = int(data[8:])
+        stats = vanilla_stats()
+        _, current, total = mc_stats.paginate(sorted(stats), page)
+        buttons = bot_ui.player_page_buttons(stats_t, current, total)
+        tg_edit_or_send(mc_stats.render_players(stats, stats_t, page=current),
+                        chat, message_id, buttons)
+    elif data in ("top", "top:menu") or (parsed_top and parsed_top[0] == "menu"):
         send_top_menu(chat, message_id, general_note)
     elif parsed_top:
         _, metric, page = parsed_top
@@ -943,6 +995,8 @@ def handle_callback(cb):
         rows = mc_stats.top_players(stats, metric, limit=None)
         _, current, total = mc_stats.paginate(rows, page)
         text = mc_stats.render_top(stats, metric, stats_t, page=current)
+        if not stats and vanilla_stats_dir() is None:
+            text = stats_t("stats.players.empty")
         text += "\n\n" + callback_note(metric, actor)
         buttons = bot_ui.top_page_buttons(txt, metric, current, total)
         tg_edit_or_send(text, chat, message_id, buttons)

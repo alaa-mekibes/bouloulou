@@ -19,17 +19,28 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 class BackupLockTests(unittest.TestCase):
     def test_missing_backup_tool_message_survives_old_text_templates(self):
         bot = load_bot()
-        self.assertIn("sudo apt install python3 p7zip-full gnupg",
-                      bot.missing_backup_tools_message())
+        self.assertIn("sudo apt install python3 p7zip-full",
+                       bot.missing_backup_tools_message())
+        with mock.patch.object(bot, "txt", return_value="Backups require 7z and gpg."):
+            self.assertNotIn("gpg", bot.missing_backup_tools_message())
 
     def test_missing_backup_tool_does_not_start_countdown_or_worker(self):
         bot = load_bot()
-        with mock.patch.object(bot.shutil, "which", side_effect=lambda name: None if name == "7z" else "/usr/bin/gpg"), \
+        with mock.patch.object(bot.shutil, "which", return_value=None), \
                 mock.patch.object(bot, "backup_running", return_value=False), \
                 mock.patch.object(bot.threading, "Thread") as worker:
             self.assertEqual(bot.request_backup("alex"), "missing_tools")
         worker.assert_not_called()
         self.assertFalse(bot.countdown_active)
+
+    def test_gpg_is_not_required_to_start_backup(self):
+        bot = load_bot()
+        with mock.patch.object(bot.shutil, "which",
+                               side_effect=lambda name: "/usr/bin/7z" if name == "7z" else None), \
+                mock.patch.object(bot, "backup_running", return_value=False), \
+                mock.patch.object(bot.threading, "Thread") as worker:
+            self.assertEqual(bot.request_backup("alex"), "started")
+        worker.assert_called_once()
 
     def test_bot_uses_same_lock_path_as_backup_script(self):
         bot = load_bot()
@@ -103,10 +114,6 @@ class BackupLockTests(unittest.TestCase):
         (server / "docker-compose.yml").write_text("services: {}\n", encoding="utf-8")
         env_file = tmp / ".telegram.env"
         env_file.write_text('BOT_TOKEN="123:dummy"\nCHAT_ID="-100111"\n', encoding="utf-8")
-        key = tmp / "config" / "backup.passphrase"
-        key.parent.mkdir(mode=0o700)
-        key.write_text("fixture-key-for-tests\n")
-        key.chmod(0o600)
         shutil.copyfile(ROOT / "bot" / "bot_config.py", tmp / "bot_config.py")
         script = tmp / "backup.sh"
         source = (ROOT / "scripts" / "backup.sh").read_text(encoding="utf-8")
@@ -116,7 +123,6 @@ class BackupLockTests(unittest.TestCase):
             ("/root/bouloulou/.telegram.env", str(env_file)),
             ("/root/bouloulou/bot/bot_config.py", str(tmp / "bot_config.py")),
             ("/tmp/mc_backup.lock", str(tmp / "backup.lock")),
-            ("/root/.config/bouloulou/backup.passphrase", str(key)),
         ):
             source = source.replace(original, replacement)
         script.write_text(source, encoding="utf-8")
@@ -125,7 +131,6 @@ class BackupLockTests(unittest.TestCase):
         ready, release = tmp / "ready", tmp / "release"
         for name, body in (
             ("7z", "exit 0"),
-            ("gpg", "exit 0"),
             ("curl", f"touch '{ready}'\nwhile [ ! -f '{release}' ]; do sleep 0.05; done\n"
              "echo '{\"ok\":true}'"),
             ("docker", f"touch '{tmp / 'docker.called'}'\nexit 0"),
@@ -149,10 +154,6 @@ class BackupServerStateTests(unittest.TestCase):
         (self.root / ".telegram.env").write_text(
             'BOT_TOKEN="123:dummy"\nCHAT_ID="-100111"\n', encoding="utf-8"
         )
-        self.key = self.root / "config" / "backup.passphrase"
-        self.key.parent.mkdir(mode=0o700)
-        self.key.write_text("fixture-key-for-tests\n", encoding="utf-8")
-        self.key.chmod(0o600)
         self.bin = self.root / "bin"
         self.bin.mkdir()
         shutil.copyfile(ROOT / "bot" / "bot_config.py", self.root / "bot_config.py")
@@ -192,32 +193,13 @@ esac
         self.write_command("7z", """#!/bin/bash
 for arg in "$@"; do
   case "$arg" in
-    */minecraft_*.7z) printf 'archive' > "$arg.001" ;;
+    */minecraft_*.7z) printf 'archive' > "$arg" ;;
   esac
 done
-""")
-        self.write_command("gpg", """#!/bin/bash
-out=""
-input=""
-while [ "$#" -gt 0 ]; do
-  case "$1" in
-    --output) out="$2"; shift 2 ;;
-    --passphrase-file|--cipher-algo) shift 2 ;;
-    -*) shift ;;
-    *) input="$1"; shift ;;
-  esac
-done
-cp "$input" "$out"
 """)
         self.write_command("sleep", '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TEST_SLEEPS"\n')
         if os.name == "nt":
             self.write_command("flock", "#!/bin/sh\nexit 0\n")
-            self.write_command("stat", """#!/bin/bash
-case "$3" in
-  */backup.passphrase) [ "$2" = '%a' ] && echo 600 || id -u ;;
-  *) echo 700 ;;
-esac
-""")
         script = (ROOT / "scripts" / "backup.sh").read_text(encoding="utf-8")
         for original, replacement in (
             ("/root/minecraft", shell_path(self.server)),
@@ -225,7 +207,6 @@ esac
             ("/root/bouloulou/.telegram.env", shell_path(self.root / ".telegram.env")),
             ("/root/bouloulou/bot/bot_config.py", shell_path(self.root / "bot_config.py")),
             ("/tmp/mc_backup.lock", shell_path(self.root / "backup.lock")),
-            ("/root/.config/bouloulou/backup.passphrase", shell_path(self.key)),
         ):
             script = script.replace(original, replacement)
         self.script = self.root / "backup.sh"
@@ -305,25 +286,11 @@ esac
                 self.assertEqual(self.docker_calls(), [])
 
     def test_missing_backup_tool_fails_before_server_stop(self):
-        for tool in ("7z", "gpg"):
-            with self.subTest(tool=tool):
-                executable = self.bin / tool
-                executable.unlink(missing_ok=True)
-                self.env["PATH"] = shell_path(self.bin)
-                if self.calls.exists():
-                    self.calls.unlink()
-                result = self.backup()
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn(tool, result.stdout + result.stderr)
-                self.assertIn("apt install python3 p7zip-full gnupg", result.stdout + result.stderr)
-                self.assertEqual(self.docker_calls(), [])
-                self.write_command(tool, "#!/bin/sh\nexit 0\n")
-
-    def test_missing_encryption_key_fails_before_server_stop(self):
-        self.key.unlink()
+        (self.bin / "7z").unlink(missing_ok=True)
+        self.env["PATH"] = shell_path(self.bin)
         result = self.backup()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("key", (result.stdout + result.stderr).lower())
+        self.assertIn("apt install python3 p7zip-full", result.stdout + result.stderr)
         self.assertEqual(self.docker_calls(), [])
 
     def test_malicious_env_text_never_executes(self):
@@ -356,26 +323,35 @@ esac
         self.assertNotIn("123:dummy", result.stdout + result.stderr)
         self.assertNotIn("LEAKED_EXTRA_KEY", result.stdout + result.stderr)
 
-    def test_http_200_telegram_ok_false_is_delivery_failure(self):
-        self.write_command("curl", '#!/bin/sh\necho \'{"ok":false}\'\n')
+    def test_completion_notifies_filename_without_uploading_archive(self):
+        self.write_command("curl", """#!/bin/bash
+printf '%s\\n' "$*" >> "$TEST_CURL_CALLS"
+echo '{"ok":true}'
+""")
+        self.env["TEST_CURL_CALLS"] = shell_path(self.root / "curl.calls")
         result = self.backup()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Telegram", result.stdout)
-        self.assertEqual(len(list((self.root / "backups").glob("minecraft_*/*.gpg"))), 1)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        archives = list((self.root / "backups").glob("minecraft_*/*.7z"))
+        self.assertEqual(len(archives), 1)
+        calls = (self.root / "curl.calls").read_text(encoding="utf-8")
+        self.assertIn("sendMessage", calls)
+        self.assertIn(archives[0].name, calls)
+        self.assertNotIn("sendDocument", calls)
+        self.assertNotIn("document=@", calls)
 
-    def test_failed_part_reports_local_backup_path_and_part(self):
+    def test_failed_completion_notice_reports_local_archive(self):
         self.write_command("curl", """#!/bin/bash
 case "$*" in
-  *sendDocument*) echo '{"ok":false}' ;;
+  *completed*) echo '{"ok":false}' ;;
   *) echo '{"ok":true}' ;;
 esac
 """)
         result = self.backup()
-        parts = list((self.root / "backups").glob("minecraft_*/*.gpg"))
+        archives = list((self.root / "backups").glob("minecraft_*/*.7z"))
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(len(parts), 1)
-        self.assertIn(shell_path(parts[0].parent), result.stdout)
-        self.assertIn(parts[0].name, result.stdout)
+        self.assertEqual(len(archives), 1)
+        self.assertIn(shell_path(archives[0]), result.stdout)
+        self.assertIn("Telegram", result.stdout)
 
     def test_archive_failure_reports_no_local_backup(self):
         self.write_command("7z", "#!/bin/sh\nexit 1\n")
@@ -387,7 +363,7 @@ esac
     def test_failed_status_message_does_not_relabel_local_copy(self):
         self.write_command("curl", """#!/bin/bash
 case "$*" in
-  *sendDocument*) echo '{"ok":false}' ;;
+  *completed*) echo '{"ok":false}' ;;
   *) echo '{"ok":true}' ;;
 esac
 """)

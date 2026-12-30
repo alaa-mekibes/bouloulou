@@ -7,8 +7,6 @@ BACKUP_DIR="/root/backups"
 KEEP=5
 LOCK="/tmp/mc_backup.lock"
 TG_ENV="/root/bouloulou/.telegram.env"
-KEY_FILE="/root/.config/bouloulou/backup.passphrase"
-VOLUME_SIZE="45m"
 COMPRESSION=5
 WARN_MINUTES=15
 # ====================
@@ -19,18 +17,10 @@ INSTANT=false
 
 log() { echo "[$(date '+%F %T')] $*"; }
 
-command -v 7z > /dev/null || { echo "7z not found. Run: sudo apt install python3 p7zip-full gnupg"; exit 1; }
-command -v gpg > /dev/null || { echo "gpg not found. Run: sudo apt install python3 p7zip-full gnupg"; exit 1; }
-if [ ! -s "$KEY_FILE" ] || [ -L "$KEY_FILE" ] ||
-   [ "$(stat -c %a "$KEY_FILE" 2>/dev/null)" != 600 ] ||
-   [ "$(stat -c %u "$KEY_FILE" 2>/dev/null)" != "$(id -u)" ] ||
-   [ "$(stat -c %a "$(dirname "$KEY_FILE")" 2>/dev/null)" != 700 ]; then
-    echo "Missing or insecure encryption key at $KEY_FILE. Run Bouloulou bot setup first."
-    exit 1
-fi
+command -v 7z > /dev/null || { echo "7z not found. Run: sudo apt install python3 p7zip-full"; exit 1; }
 umask 077
 
-# Read only the upload credentials; never execute environment file contents.
+# Read only the notification credentials; never execute environment file contents.
 credentials=$(python3 /root/bouloulou/bot/bot_config.py backup-credentials "$TG_ENV") || exit 1
 if [[ "$credentials" != *$'\n'* ]]; then
     echo "Invalid Telegram backup credentials."
@@ -49,16 +39,6 @@ tg_message() {
     grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' <<< "$response"
 }
 
-tg_file() {
-    local file="$1" caption="$2" response
-    response=$(curl -s --max-time 900 \
-        -F chat_id="$CHAT_ID" \
-        -F document=@"$file" \
-        -F caption="$caption" \
-        "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument") || return 1
-    grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' <<< "$response"
-}
-
 # Prevent two instances from running at the same time
 exec 9>"$LOCK"
 flock -n 9 || { log "Backup already running, aborting."; exit 1; }
@@ -67,7 +47,7 @@ mkdir -p "$BACKUP_DIR"
 SNAP_DIR="$BACKUP_DIR/.snapshot"
 OUT_TMP=""
 LOCAL_PUBLISHED=false
-UPLOAD_FAILED_PART=""
+NOTIFY_FAILED=false
 SERVER_WAS_RUNNING=false
 START_TIME=$(date +%s)
 
@@ -94,14 +74,8 @@ cleanup() {
     if [ -n "$OUT_TMP" ]; then rm -rf "$OUT_TMP"; fi
     if [ "$code" -ne 0 ]; then
         if [ "$LOCAL_PUBLISHED" = true ]; then
-            log "Local backup saved: $OUT_DIR"
-            if [ -n "$UPLOAD_FAILED_PART" ]; then
-                log "Telegram delivery failed for part: $UPLOAD_FAILED_PART"
-                tg_message "⚠️ Local backup saved: $OUT_DIR. Telegram delivery failed for part: $UPLOAD_FAILED_PART" ||
-                    log "Failed to send Telegram failure notice."
-            else
-                log "Post-backup step failed; local copy remains."
-            fi
+            log "Local backup saved: $OUT_DIR/$ARCHIVE_NAME"
+            [ "$NOTIFY_FAILED" = false ] || log "Telegram completion notice failed; local copy remains."
         else
             log "Local backup not created."
             tg_message "❌ <b>Minecraft local backup failed</b>"$'\n'"Host: $(hostname)"$'\n'"Time: $(date '+%F %T')"$'\n'"Exit code: $code" ||
@@ -178,24 +152,12 @@ fi
 DOWNTIME=$(( $(date +%s) - STOP_TIME ))
 log "Server downtime: ${DOWNTIME}s"
 
-# ----- Compress snapshot into multi-volume 7z -----
-log "Creating multi-volume 7z archive..."
+# ----- Compress one local archive -----
+log "Creating 7z archive..."
 cd "$SNAP_DIR"
-7z a -t7z -v"$VOLUME_SIZE" -mx="$COMPRESSION" -mmt=on -bso0 -bsp0 \
+7z a -t7z -mx="$COMPRESSION" -mmt=on -bso0 -bsp0 \
     "$OUT_TMP/$ARCHIVE_NAME" "$(basename "$SERVER_DIR")"
-
-shopt -s nullglob
-volumes=("$OUT_TMP/$ARCHIVE_NAME".[0-9][0-9][0-9])
-if [ "${#volumes[@]}" -eq 0 ]; then
-    log "7z did not produce archive volumes."
-    exit 1
-fi
-for part in "${volumes[@]}"; do
-    gpg --batch --yes --pinentry-mode loopback --no-symkey-cache \
-        --cipher-algo AES256 --passphrase-file "$KEY_FILE" \
-        --output "$part.gpg" --symmetric "$part"
-    rm -f -- "$part"
-done
+[ -s "$OUT_TMP/$ARCHIVE_NAME" ] || { log "7z did not produce an archive."; exit 1; }
 
 # Publish the finished backup
 mv "$OUT_TMP" "$OUT_DIR"
@@ -203,34 +165,22 @@ OUT_TMP=""
 LOCAL_PUBLISHED=true
 rm -rf "$SNAP_DIR"
 
-PARTS=$(ls -1 "$OUT_DIR" | wc -l)
 SIZE=$(du -sh "$OUT_DIR" | cut -f1)
-log "Created: $OUT_DIR ($SIZE, $PARTS parts)"
+log "Created: $OUT_DIR/$ARCHIVE_NAME ($SIZE)"
 
-# ----- Rotate only encrypted backups; leave historical plaintext untouched -----
-encrypted_dirs=()
+# ----- Rotate new-format backups only; preserve encrypted/split archives -----
+shopt -s nullglob
+archive_dirs=()
 for dir in "$BACKUP_DIR"/minecraft_*/; do
     [ -d "$dir" ] || continue
-    encrypted_parts=("$dir"/*.7z.001.gpg)
-    [ "${#encrypted_parts[@]}" -gt 0 ] && encrypted_dirs+=("$dir")
+    archives=("$dir"/*.7z)
+    [ "${#archives[@]}" -gt 0 ] && archive_dirs+=("$dir")
 done
-if [ "${#encrypted_dirs[@]}" -gt "$KEEP" ]; then
-    for dir in "${encrypted_dirs[@]:0:${#encrypted_dirs[@]}-KEEP}"; do rm -rf -- "$dir"; done
+if [ "${#archive_dirs[@]}" -gt "$KEEP" ]; then
+    for dir in "${archive_dirs[@]:0:${#archive_dirs[@]}-KEEP}"; do rm -rf -- "$dir"; done
 fi
-COUNT=${#encrypted_dirs[@]}
+COUNT=${#archive_dirs[@]}
 [ "$COUNT" -le "$KEEP" ] || COUNT=$KEEP
-
-# ----- Upload to Telegram -----
-log "Uploading to Telegram..."
-INDEX=0
-for part in "$OUT_DIR"/*; do
-    INDEX=$((INDEX + 1))
-    log "Uploading part $INDEX/$PARTS..."
-    tg_file "$part" "Backup $DATE - part $INDEX/$PARTS" || {
-        UPLOAD_FAILED_PART=$(basename "$part")
-        exit 1
-    }
-done
 
 # ----- Final report -----
 TOTAL=$(( $(date +%s) - START_TIME ))
@@ -239,6 +189,9 @@ DISK_USED=$(df -h / | awk 'NR==2{print $5}')
 MODE="Scheduled"
 [ "$INSTANT" = true ] && MODE="Emergency"
 
-tg_message "✅ <b>Minecraft backup completed</b>"$'\n'$'\n'"🖥 Host: $(hostname)"$'\n'"🔖 Mode: $MODE"$'\n'"📅 Date: $(date '+%F %T')"$'\n'"📦 Archive: $ARCHIVE_NAME.001.gpg ..."$'\n'"💾 Size: $SIZE"$'\n'"🧩 Telegram parts: $PARTS"$'\n'"⏱ Server downtime: ${DOWNTIME}s"$'\n'"⌛ Total time: ${TOTAL}s"$'\n'"🗂 Local backups kept: $COUNT/$KEEP"$'\n'"💽 Disk free: $DISK_FREE (used $DISK_USED)" || log "Telegram completion notice could not be delivered; local backup remains at $OUT_DIR."
+tg_message "✅ <b>Minecraft backup completed</b>"$'\n'$'\n'"🖥 Host: $(hostname)"$'\n'"🔖 Mode: $MODE"$'\n'"📅 Date: $(date '+%F %T')"$'\n'"📦 Local archive: $ARCHIVE_NAME"$'\n'"💾 Size: $SIZE"$'\n'"⏱ Server downtime: ${DOWNTIME}s"$'\n'"⌛ Total time: ${TOTAL}s"$'\n'"🗂 Local backups kept: $COUNT/$KEEP"$'\n'"💽 Disk free: $DISK_FREE (used $DISK_USED)" || {
+    NOTIFY_FAILED=true
+    exit 1
+}
 
 log "Done."

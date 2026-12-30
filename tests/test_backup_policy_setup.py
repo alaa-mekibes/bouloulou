@@ -20,6 +20,15 @@ class BackupPolicySetupTests(unittest.TestCase):
         (lang / "texts.json").write_text("{}")
         (lang / "responses.json").write_text("{}")
         (self.project / "backup.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+        scripts = self.project / "scripts"
+        scripts.mkdir()
+        (scripts / "backup.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+        helper = (ROOT / "scripts" / "backup_schedule.sh").read_text(encoding="utf-8")
+        (scripts / "backup_schedule.sh").write_text(
+            helper.replace("/root/bouloulou", shell_path(self.project))
+                  .replace("/var/log/backup.log", shell_path(self.root / "backup.log")),
+            encoding="utf-8",
+        )
         self.key_dir = self.root / "keys"
         self.key = self.key_dir / "backup.passphrase"
         self.calls = self.root / "calls"
@@ -60,21 +69,21 @@ exit 1
                        stdin=stdin, env=self.env, timeout=20)
 
     def test_choice_1_restricts_backup_to_listed_players(self):
-        # lang, autostart, schedule, backup policy=1 (named players), name list
-        result = self.launch(["1", "", "", "1", "alex, sam"])
+        # lang, autostart, backup policy=1 (named players), name list
+        result = self.launch(["1", "", "1", "alex, sam"])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = self.calls.read_text()
         self.assertIn("backup-policy", calls)
         self.assertIn("alex", calls)
 
     def test_choice_2_allows_everyone_explicitly(self):
-        result = self.launch(["1", "", "", "2"])
+        result = self.launch(["1", "", "2"])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("backup-policy ", self.calls.read_text())
         self.assertIn(" everyone", self.calls.read_text())
 
     def test_choice_3_denies_everyone(self):
-        result = self.launch(["1", "", "", "3"])
+        result = self.launch(["1", "", "3"])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("backup-policy ", self.calls.read_text())
         self.assertIn(" none", self.calls.read_text())

@@ -163,7 +163,7 @@ class TelegramBackupAuthTests(unittest.TestCase):
                 mock.patch.object(bot, "tg_send") as send:
             bot.handle_tg({"message": message}, message)
         self.assertIn("p7zip-full", send.call_args.args[0])
-        self.assertIn("gnupg", send.call_args.args[0])
+        self.assertNotIn("gnupg", send.call_args.args[0])
         self.assertEqual(send.call_args.args[1], GROUP)
 
 

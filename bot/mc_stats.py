@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
 """Read vanilla Minecraft Java stats and turn them into Bouloulou leaderboards."""
 
+import gzip
+import io
 import json
 import os
+from datetime import datetime, timezone
+from pathlib import Path
+import struct
+import tempfile
+import uuid
+import zlib
 
 METRICS = (
     "deaths", "total_kills", "mob_kills", "player_kills",
@@ -20,14 +28,162 @@ def _load_json(path, default):
     try:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return default
+
+
+def discover_world_paths(data_dir, log=None):
+    """Find existing vanilla stats and player-data folders below the configured data directory."""
+    data_dir = Path(data_dir)
+    world_name = "world"
+    try:
+        with (data_dir / "server.properties").open(encoding="utf-8") as properties:
+            for line in properties:
+                key, separator, value = line.strip().partition("=")
+                if separator and key.strip() == "level-name":
+                    candidate = value.strip()
+                    if candidate and not Path(candidate).is_absolute() and ".." not in Path(candidate).parts:
+                        world_name = candidate
+                    break
+    except (OSError, UnicodeError):
+        pass
+
+    world = data_dir / world_name
+    stats_paths = (world / "players" / "stats", world / "stats")
+    player_paths = (world / "players" / "data", world / "playerdata")
+    stats = next((path for path in stats_paths if path.is_dir()), None)
+    players = next((path for path in player_paths if path.is_dir()), None)
+    if stats is None and log is not None:
+        log("No player stats yet; checked: " + ", ".join(map(str, stats_paths)))
+    return stats, players, stats_paths
+
+
+def _nbt_take(stream, count):
+    if count < 0 or count > 16 * 1024 * 1024:
+        raise ValueError("Invalid NBT length")
+    value = stream.read(count)
+    if len(value) != count:
+        raise ValueError("Truncated NBT")
+    return value
+
+
+def _nbt_number(stream, fmt):
+    return struct.unpack(">" + fmt, _nbt_take(stream, struct.calcsize(fmt)))[0]
+
+
+def _nbt_text(stream):
+    return _nbt_take(stream, _nbt_number(stream, "H")).decode("utf-8", errors="replace")
+
+
+def _nbt_value(stream, tag, depth=0, name=""):
+    if depth > 32:
+        raise ValueError("NBT nesting too deep")
+    if tag in (1, 2, 3, 4, 5, 6):
+        _nbt_take(stream, {1: 1, 2: 2, 3: 4, 4: 8, 5: 4, 6: 8}[tag])
+    elif tag == 8:
+        value = _nbt_text(stream)
+        if name in ("bukkit.lastKnownName", "lastKnownName"):
+            return value
+    elif tag in (7, 11, 12):
+        length = _nbt_number(stream, "i")
+        _nbt_take(stream, length * {7: 1, 11: 4, 12: 8}[tag])
+    elif tag == 9:
+        item_tag = _nbt_number(stream, "B")
+        length = _nbt_number(stream, "i")
+        if length < 0 or length > 100000:
+            raise ValueError("Invalid NBT list")
+        for _ in range(length):
+            _nbt_value(stream, item_tag, depth + 1)
+    elif tag == 10:
+        while True:
+            child_tag = _nbt_number(stream, "B")
+            if child_tag == 0:
+                break
+            child_name = _nbt_text(stream)
+            found = _nbt_value(stream, child_tag, depth + 1, child_name)
+            if found and (name == "bukkit" or child_name in ("bukkit", "bukkit.lastKnownName")):
+                return found
+    else:
+        raise ValueError("Unsupported NBT tag")
+    return None
+
+
+def _last_known_name(path):
+    try:
+        with gzip.open(path, "rb") as source:
+            content = source.read(16 * 1024 * 1024 + 1)
+        if len(content) > 16 * 1024 * 1024:
+            return None
+        stream = io.BytesIO(content)
+        if _nbt_number(stream, "B") != 10:
+            return None
+        _nbt_text(stream)
+        return _nbt_value(stream, 10)
+    except (OSError, ValueError, EOFError, struct.error, zlib.error):
+        return None
+
+
+def _name_entries(path):
+    entries = _load_json(path, [])
+    if not isinstance(entries, list):
+        return {}
+    names = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        player_id, name = entry.get("uuid"), entry.get("name")
+        if not isinstance(player_id, str) or not isinstance(name, str) or not name:
+            continue
+        try:
+            names[str(uuid.UUID(player_id))] = name
+        except ValueError:
+            continue
+    return names
+
+
+def _name_sources(player_id, data_dir, server_root, player_data_dir):
+    if player_data_dir is not None:
+        path = Path(player_data_dir) / (player_id + ".dat")
+        name = _last_known_name(path)
+        if name:
+            try:
+                yield name, path.stat().st_mtime
+            except OSError:
+                pass
+    paths = [server_root / "usercache.json", data_dir / "usercache.json"]
+    for filename in ("whitelist.json", "ops.json", "banned-players.json"):
+        paths.extend((server_root / filename, data_dir / filename))
+    for path in paths:
+        name = _name_entries(path).get(player_id)
+        if name:
+            try:
+                yield name, path.stat().st_mtime
+            except OSError:
+                continue
+
+
+def _save_names(path, names):
+    path = Path(path)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent,
+                                         prefix=".player_names.", delete=False) as output:
+            temporary = output.name
+            os.fchmod(output.fileno(), 0o600)
+            json.dump(names, output)
+        os.replace(temporary, path)
+    finally:
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def _as_int(value):
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return 0
-    return int(value)
+    try:
+        return int(value)
+    except (ValueError, OverflowError):
+        return 0
 
 
 def _sum_values(mapping):
@@ -37,6 +193,22 @@ def _sum_values(mapping):
 
 
 def _player_from_file(payload):
+    if any(isinstance(key, str) and key.startswith("stat.") for key in payload):
+        mob_kills = _as_int(payload.get("stat.mobKills"))
+        player_kills = _as_int(payload.get("stat.playerKills"))
+        return {
+            "deaths": _as_int(payload.get("stat.deaths")),
+            "total_kills": mob_kills + player_kills,
+            "mob_kills": mob_kills,
+            "player_kills": player_kills,
+            "playtime_ticks": _as_int(payload.get("stat.playOneMinute")),
+            "distance_cm": sum(_as_int(payload.get(key)) for key in
+                               ("stat.walkOneCm", "stat.sprintOneCm",
+                                "stat.swimOneCm", "stat.flyOneCm")),
+            "mined": 0, "diamonds": 0, "debris": 0,
+            "crafted": 0, "picked_up": 0,
+            "jumps": _as_int(payload.get("stat.jump")),
+        }
     stats = payload.get("stats") if isinstance(payload, dict) else {}
     if not isinstance(stats, dict):
         stats = {}
@@ -63,7 +235,8 @@ def _player_from_file(payload):
         "total_kills": mob_kills + player_kills,
         "mob_kills": mob_kills,
         "player_kills": player_kills,
-        "playtime_ticks": _as_int(custom.get("minecraft:play_time")),
+        "playtime_ticks": _as_int(custom.get(
+            "minecraft:play_time", custom.get("minecraft:play_one_minute"))),
         "distance_cm": sum(_as_int(custom.get(k)) for k in _DISTANCE_KEYS),
         "mined": _sum_values(mined),
         "diamonds": _as_int(mined.get("minecraft:diamond_ore")) +
@@ -75,15 +248,16 @@ def _player_from_file(payload):
     }
 
 
-def load_player_stats(stats_dir, usercache_path):
-    """Return {player name: {metric: value}} from a world's stats folder."""
-    names = {}
-    for entry in _load_json(usercache_path, []):
-        if not isinstance(entry, dict):
-            continue
-        uuid, name = entry.get("uuid"), entry.get("name")
-        if isinstance(uuid, str) and isinstance(name, str) and name:
-            names[uuid.lower()] = name
+def load_player_stats(stats_dir, usercache_path, server_root=None,
+                      player_data_dir=None, saved_names_path=None):
+    """Return every UUID stats-file player, using names when available."""
+    data_dir = Path(usercache_path).parent
+    server_root = Path(server_root) if server_root is not None else data_dir
+    saved = _load_json(saved_names_path, {}) if saved_names_path else {}
+    if not isinstance(saved, dict):
+        saved = {}
+    names = dict(saved)
+    changed = False
 
     result = {}
     try:
@@ -91,19 +265,66 @@ def load_player_stats(stats_dir, usercache_path):
     except OSError:
         return result
 
-    for filename in filenames:
+    seen = set()
+    for filename in sorted(filenames):
         if not filename.endswith(".json"):
             continue
-        name = names.get(filename[:-5].lower())
-        if not name:
+        player_id = filename[:-5]
+        try:
+            if str(uuid.UUID(player_id)) != player_id.lower():
+                continue
+        except ValueError:
             continue
-        payload = _load_json(os.path.join(stats_dir, filename), None)
+        player_id = player_id.lower()
+        if player_id in seen:
+            continue
+        seen.add(player_id)
+        record = names.get(player_id)
+        name = record.get("name") if isinstance(record, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            name = None
+        updated = record.get("updated", -1) if isinstance(record, dict) else -1
+        if not isinstance(updated, (int, float)):
+            updated = -1
+        for server_name, source_mtime in _name_sources(
+                player_id, data_dir, server_root, player_data_dir):
+            if not isinstance(server_name, str) or not server_name.strip() or len(server_name) > 32:
+                continue
+            if name and source_mtime <= updated:
+                continue
+            if name != server_name or source_mtime > updated:
+                name = server_name
+                names[player_id] = {"name": name, "updated": source_mtime}
+                changed = True
+            break
+        name = name or player_id[:8]
+        if any(existing.lower() == name.lower() for existing in result):
+            name = f"{name} ({player_id[:8]})"
+        if name in result:
+            name = f"{name} ({player_id})"
+        path = os.path.join(stats_dir, filename)
+        payload = _load_json(path, None)
+        values = _player_from_file(payload) if isinstance(payload, dict) else {
+            metric: 0 for metric in METRICS}
+        values["_uuid"] = player_id.lower()
         if not isinstance(payload, dict):
-            continue
-        totals = result.setdefault(name, {metric: 0 for metric in METRICS})
-        values = _player_from_file(payload)
-        for metric in METRICS:
-            totals[metric] += values[metric]
+            values["_status"] = "unavailable"
+        elif (isinstance(payload.get("stats"), dict) and
+              isinstance(payload["stats"].get("minecraft:custom"), dict)) or any(
+                  isinstance(key, str) and key.startswith("stat.") for key in payload):
+            values["_status"] = "supported"
+        else:
+            values["_status"] = "unsupported"
+        try:
+            values["_updated"] = os.path.getmtime(path)
+        except OSError:
+            values["_updated"] = None
+        result[name] = values
+    if changed and saved_names_path:
+        try:
+            _save_names(saved_names_path, names)
+        except OSError:
+            pass
     return result
 
 
@@ -154,7 +375,7 @@ def render_top(data, metric, t, page=1, size=10):
     rows = top_players(data, metric, limit=None)
     page_rows, current, total = paginate(rows, page, size)
     if not rows:
-        return t("stats.top.empty", metric=label)
+        return t("stats.top.empty" if not data else "stats.top.no_metric", metric=label)
     offset = (current - 1) * size
     body = "\n".join(
         t("stats.top.row", rank=offset + i + 1, name=name,
@@ -169,12 +390,38 @@ def render_profile(data, name, t):
     canonical, values = find_player(data, name)
     if canonical is None:
         return t("stats.profile.not_found", name=str(name))
-    body = "\n".join(
-        t("stats.profile.row", label=t("stats.metric." + metric),
-          value=format_value(metric, values.get(metric, 0)))
-        for metric in METRICS
-    )
+    status = values.get("_status")
+    if status in ("unavailable", "unsupported"):
+        body = t("stats.profile." + status)
+    else:
+        body = "\n".join(
+            t("stats.profile.row", label=t("stats.metric." + metric),
+              value=format_value(metric, values.get(metric, 0)))
+            for metric in METRICS
+        )
+    modified = values.get("_updated")
+    if isinstance(modified, (int, float)):
+        try:
+            when = datetime.fromtimestamp(modified, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+            body += "\n" + t("stats.profile.updated", when=when)
+        except (ValueError, OverflowError, OSError):
+            pass
     return t("stats.profile.title", name=canonical) + "\n" + body
+
+
+def render_players(data, t, page=1, size=10):
+    """Show every player with a stats file, including unavailable and zero-valued stats."""
+    if not data:
+        return t("stats.players.empty")
+    rows, current, total = paginate(sorted(data.items(), key=lambda row: row[0].lower()),
+                                    page, size)
+    body = "\n".join(
+        t("stats.players.row", name=name) +
+        (t("stats.players.unavailable") if stats.get("_status") == "unavailable" else
+         t("stats.players.unsupported") if stats.get("_status") == "unsupported" else "")
+        for name, stats in rows
+    )
+    return t("stats.players.title", page=current, pages=total) + "\n" + body
 
 
 def render_compare(data, first, second, t):

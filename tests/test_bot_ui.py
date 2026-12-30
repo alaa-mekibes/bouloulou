@@ -88,6 +88,12 @@ class TopCallbackTests(unittest.TestCase):
         self.assertEqual([b["callback_data"] for b in first], ["top:menu", "top:deaths:2"])
         self.assertEqual([b["callback_data"] for b in last], ["top:deaths:2", "top:menu"])
 
+    def test_player_pages_have_navigation(self):
+        first = bot_ui.player_page_buttons(self.t, 1, 2)
+        last = bot_ui.player_page_buttons(self.t, 2, 2)
+        self.assertEqual(first[0][0]["callback_data"], "players:2")
+        self.assertEqual(last[0][0]["callback_data"], "players:1")
+
 
 class ActorAttributionTests(unittest.TestCase):
     def test_actor_label_prefers_username(self):

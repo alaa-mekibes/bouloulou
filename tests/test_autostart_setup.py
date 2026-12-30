@@ -75,6 +75,15 @@ class BotAutostartSetupTests(unittest.TestCase):
         (lang / "texts.json").write_text("{}")
         (lang / "responses.json").write_text("{}")
         (self.project / "backup.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+        scripts = self.project / "scripts"
+        scripts.mkdir()
+        (scripts / "backup.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+        helper = (ROOT / "scripts" / "backup_schedule.sh").read_text(encoding="utf-8")
+        (scripts / "backup_schedule.sh").write_text(
+            helper.replace("/root/bouloulou", shell_path(self.project))
+                  .replace("/var/log/backup.log", shell_path(self.root / "backup.log")),
+            encoding="utf-8",
+        )
         self.key_dir = self.root / "keys"
         self.key = self.key_dir / "backup.passphrase"
         self.calls = self.root / "calls"
@@ -115,15 +124,15 @@ exit 1
                        stdin=stdin, env=self.env, timeout=20)
 
     def test_default_enables_bot_autostart(self):
-        # lang, autostart default, schedule default
-        result = self.launch(["1", "", ""])
+        # lang, autostart default, backup policy
+        result = self.launch(["1", "", "3"])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = self.calls.read_text()
         self.assertIn("systemctl enable bouloulou.service", calls)
         self.assertIn("systemctl restart bouloulou.service", calls)
 
     def test_no_disables_bot_autostart(self):
-        result = self.launch(["1", "n", ""])
+        result = self.launch(["1", "n", "3"])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         calls = self.calls.read_text()
         self.assertNotIn("systemctl enable bouloulou.service", calls)

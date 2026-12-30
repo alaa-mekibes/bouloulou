@@ -68,7 +68,7 @@ class BackupCommandAuthTests(unittest.TestCase):
                 mock.patch.object(self.bot, "game_say") as say:
             self.bot.handle_chat_command("steve", "!backup")
         self.assertIn("p7zip-full", say.call_args.args[0])
-        self.assertIn("gnupg", say.call_args.args[0])
+        self.assertNotIn("gnupg", say.call_args.args[0])
 
 
 if __name__ == "__main__":

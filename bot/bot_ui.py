@@ -88,3 +88,12 @@ def top_page_buttons(t, metric, page, total_pages):
         row.append({"text": t("stats.top.next"),
                     "callback_data": top_callback(metric, page + 1)})
     return [row]
+
+
+def player_page_buttons(t, page, total_pages):
+    row = []
+    if page > 1:
+        row.append({"text": t("stats.top.prev"), "callback_data": f"players:{page - 1}"})
+    if page < total_pages:
+        row.append({"text": t("stats.top.next"), "callback_data": f"players:{page + 1}"})
+    return [row] if row else []
