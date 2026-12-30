@@ -37,7 +37,7 @@ sudo apt install python3 p7zip-full gnupg
 Review the [installer](scripts/install.sh) before running it as root. On the server:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.4.0/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.5.0/install.sh | sudo bash
 sudo bll
 ```
 
@@ -61,7 +61,7 @@ In the menu, choose **5 → 1** to set up Minecraft. Allow **TCP 25565** in your
 | Manage in-game `!backup` | Bot setup asks who may run `!backup`; new installs are restricted by default, never open to everyone silently. Use **menu 6** later to add/remove named players or choose everyone/nobody. Telegram backup authorization is checked separately. |
 | Filter fake players | Use **menu 8** to view, add, or remove exact names, prefixes, suffixes, and regex rules. Changes reload automatically. |
 | Back up or restore | Use **menu 3**. Bot setup provisions an encryption key and asks for a daily/weekly/monthly/never backup schedule, without requiring backup tools. A backup request from the menu or Telegram reports how to install `p7zip-full` and `gnupg` if they are missing; scheduled backups also require them. Each split 7z part is encrypted before it is stored in `/root/backups` or sent to Telegram. |
-| Update or roll back | Use **menu 7** to select a release tag. See [v1.4.0 notes](docs/releases/v1.4.0.md) or [releases](https://github.com/alaa-mekibes/bouloulou/releases). |
+| Update or roll back | Use **menu 7** to select a release tag. See [v1.5.0 notes](docs/releases/v1.5.0.md) or [releases](https://github.com/alaa-mekibes/bouloulou/releases). |
 | Change bot language | Choose English or Arabic during bot setup; templates are in [`language/`](language/). |
 
 **Keep the encryption key:** Save an offline copy of `/root/.config/bouloulou/backup.passphrase` separately from the server. Never upload or share it: without it, encrypted backups cannot be restored. Existing unencrypted backups remain available; the restore flow warns before using one. **Before restoring:** menu 3 checks and extracts the backup into a separate temporary directory before asking for final confirmation and replacing `/root/minecraft`. Keep a separate copy of important world data. Offline/cracked mode disables Minecraft account authentication, so use it only if you understand the risk. Keep `.telegram.env` and your Telegram bot token private.
