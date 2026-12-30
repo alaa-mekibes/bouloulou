@@ -18,6 +18,7 @@ def disable_default_pause(filename):
         return False
     updated = (original[:matches[0].start()] + "pause-when-empty-seconds=-1" +
                original[matches[0].end():])
+    info = path.stat()
     temporary = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -25,7 +26,8 @@ def disable_default_pause(filename):
                 prefix=".server.properties.", delete=False) as output:
             temporary = output.name
             output.write(updated)
-            os.fchmod(output.fileno(), stat.S_IMODE(path.stat().st_mode))
+            os.fchown(output.fileno(), info.st_uid, info.st_gid)
+            os.fchmod(output.fileno(), stat.S_IMODE(info.st_mode))
         os.replace(temporary, path)
     finally:
         if temporary and os.path.exists(temporary):

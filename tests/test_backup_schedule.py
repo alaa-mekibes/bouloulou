@@ -84,6 +84,38 @@ exit 1
         return run(["bash", shell_path(self.project / "scripts" / "backup_schedule.sh"),
                     "set", choice], self.root, env=self.env)
 
+    def show_schedule(self):
+        return run(["bash", shell_path(self.project / "scripts" / "backup_schedule.sh"),
+                    "show"], self.root, env=self.env)
+
+    def test_show_reports_readable_current_schedule(self):
+        result = self.show_schedule()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(),
+                         "Current schedule: Daily at 07:00")
+
+    def test_show_reports_weekly_monthly_and_disabled(self):
+        backup_script = shell_path(self.project / "scripts" / "backup.sh")
+        for spec, label in (
+            ("0 7 * * 0", "Weekly on Sunday at 07:00"),
+            ("0 7 1 * *", "Monthly on day 1 at 07:00"),
+        ):
+            with self.subTest(spec=spec):
+                self.cron.write_text(
+                    f"{spec} /bin/bash {backup_script} >> /var/log/backup.log 2>&1\n",
+                    encoding="utf-8",
+                )
+                result = self.show_schedule()
+                self.assertEqual(result.returncode, 0,
+                                 result.stdout + result.stderr)
+                self.assertEqual(result.stdout.strip(),
+                                 f"Current schedule: {label}")
+
+        self.cron.write_text("* * * * * /usr/bin/other\n", encoding="utf-8")
+        result = self.show_schedule()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "Current schedule: Disabled")
+
     def test_setup_preserves_existing_schedule_without_prompt(self):
         result = self.launch(["1", "", "3"])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

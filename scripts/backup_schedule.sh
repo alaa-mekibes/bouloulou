@@ -9,10 +9,32 @@ managed="$(printf '%s\n' "$current" | grep -F -e "$BACKUP_SCRIPT" -e "$LEGACY_SC
 
 case "${1:-}" in
   show)
-    if [ -n "$managed" ]; then
-      printf 'Current backup schedule:\n%s\n' "$managed"
+    if [ -z "$managed" ]; then
+      echo "Current schedule: Disabled"
+      exit 0
+    fi
+    label=""
+    custom=false
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      read -r minute hour day month weekday _ <<< "$line"
+      case "$minute $hour $day $month $weekday" in
+        "0 7 * * *") name="Daily at 07:00" ;;
+        "0 7 * * 0") name="Weekly on Sunday at 07:00" ;;
+        "0 7 1 * *") name="Monthly on day 1 at 07:00" ;;
+        *) custom=true; continue ;;
+      esac
+      if [ -z "$label" ]; then
+        label="$name"
+      elif [ "$label" != "$name" ]; then
+        custom=true
+      fi
+    done <<< "$managed"
+    if [ "$custom" = true ] || [ -z "$label" ]; then
+      echo "Current schedule: Custom"
+      printf '%s\n' "$managed" | sed 's/^/  /'
     else
-      echo "Automatic backups are disabled."
+      echo "Current schedule: $label"
     fi
     exit 0
     ;;

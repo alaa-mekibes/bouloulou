@@ -341,15 +341,26 @@ backup_manager() {
                 pause
                 ;;
             3)
+                clear
+                echo "=================================================="
+                echo "             Automatic Backup Schedule            "
+                echo "=================================================="
                 bash "$SCRIPTS_DIR/backup_schedule.sh" show
-                echo "1) Daily (07:00)  2) Weekly (Sunday 07:00)"
-                echo "3) Monthly (day 1, 07:00)  4) Never  0) Cancel"
-                read -r -p "Select backup schedule [0-4]: " SCHEDULE_CHOICE
-                if [ "$SCHEDULE_CHOICE" != 0 ]; then
-                    bash "$SCRIPTS_DIR/backup_schedule.sh" set "$SCHEDULE_CHOICE" ||
-                        echo "[-] Backup schedule unchanged."
-                fi
-                pause
+                echo "--------------------------------------------------"
+                echo "1) Daily at 07:00"
+                echo "2) Weekly on Sunday at 07:00"
+                echo "3) Monthly on day 1 at 07:00"
+                echo "4) Disable automatic backups"
+                echo "0) Cancel"
+                echo "--------------------------------------------------"
+                read -r -p "Select choice [0-4]: " SCHEDULE_CHOICE
+                case "$SCHEDULE_CHOICE" in
+                    1|2|3|4)
+                        bash "$SCRIPTS_DIR/backup_schedule.sh" set "$SCHEDULE_CHOICE" ||
+                            echo "[-] Backup schedule unchanged."
+                        pause
+                        ;;
+                esac
                 ;;
             4|*) break ;;
         esac
