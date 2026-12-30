@@ -32,7 +32,7 @@
         },
         {
           "game": "Every death teaches something, {player}. You're just skipping the class.",
-          "tg": "🤔 Philosophical question: if {player} dies in the middle of the forest and nobody sees it, does it count as a death?\nAnswer: yes, the bot saw."
+          "tg": "🤔 Philosophical question: if {player} dies in the middle of the forest and nobody sees it, does it count as a death?\nAnswer: yes, the bouloulou saw."
         },
         {
           "game": "{player}. Full stop.",
@@ -72,7 +72,7 @@
         },
         {
           "game": "{player}'s survival odds in that situation: zero point zero. Prediction confirmed.",
-          "tg": "📊 Stats: {player} has died again.\nChance the next one is the last: low. The bot is an expert in pessimism."
+          "tg": "📊 Stats: {player} has died again.\nChance the next one is the last: low. The bouloulou is an expert in pessimism."
         },
         {
           "game": "Student {player} is absent from life, present at spawn. Conduct: needs monitoring.",
@@ -991,7 +991,7 @@
         },
         {
           "game": "Revenge request logged. Recommendation: armor, food, and calm.",
-          "tg": "🗂️ {player}: “I want revenge!”\nThe bot: “Request logged. But take armor this time.”"
+          "tg": "🗂️ {player}: “I want revenge!”\nThe bouloulou: “Request logged. But take armor this time.”"
         },
         {
           "game": "{killer} gave {player} a private lesson. Tuition: your items.",
@@ -1353,7 +1353,7 @@
         },
         {
           "game": "His Majesty {player} has entered. The subjects bow.",
-          "tg": "👑 His Majesty King {player} has entered.\nSubjects: none. Court: the bot."
+          "tg": "👑 His Majesty King {player} has entered.\nSubjects: none. Court: the bouloulou."
         },
         {
           "game": "One moment, I'm making {player} a coffee. I have no hands, so imagine it.",
@@ -1620,15 +1620,15 @@
         },
         {
           "game": "Your mom is proud of [{advancement}]. And I'm proud of the effort, not the result.",
-          "tg": "👩 {player}'s mom is proud of [{advancement}].\nThe bot is proud of the effort, not the result."
+          "tg": "👩 {player}'s mom is proud of [{advancement}].\nThe bouloulou is proud of the effort, not the result."
         },
         {
-          "game": "Nobel Prize to {player}: [{advancement}]. Judging committee: the bot.",
-          "tg": "🏅 Nobel Prize to {player} for [{advancement}].\nJudging committee: the bot. Decision: final."
+          "game": "Nobel Prize to {player}: [{advancement}]. Judging committee: the bouloulou.",
+          "tg": "🏅 Nobel Prize to {player} for [{advancement}].\nJudging committee: the bouloulou. Decision: final."
         },
         {
-          "game": "History records: {player}, [{advancement}]. Historian: the bot.",
-          "tg": "📜 History records: {player} achieved [{advancement}].\nHistorian: the bot.\nCredibility: very high."
+          "game": "History records: {player}, [{advancement}]. Historian: the bouloulou.",
+          "tg": "📜 History records: {player} achieved [{advancement}].\nHistorian: the bouloulou.\nCredibility: very high."
         },
         {
           "game": "[{advancement}]. Fine, {player}.",
@@ -1719,7 +1719,7 @@
           "game": "💡 The last player left. The lights are off, and everyone's responsible."
         },
         {
-          "game": "🔔 Class dismissed. The students have left. The teacher (the bot) is tidying up the mess."
+          "game": "🔔 Class dismissed. The students have left. The teacher (the bouloulou) is tidying up the mess."
         },
         {
           "game": "🎥 After the last player left, the camera is still rolling. Nobody speak."
@@ -1734,7 +1734,7 @@
           "game": "📚 Library silence has taken over the server."
         },
         {
-          "game": "🌙 The server is empty, the night is long, and the bot has nobody to tease."
+          "game": "🌙 The server is empty, the night is long, and the bouloulou has nobody to tease."
         },
         {
           "game": "✈️ The airport is empty. Upcoming flights: depending on the players' mood."
@@ -1781,7 +1781,7 @@
           "game": "Where did everybody go? Like an official holiday was declared."
         },
         {
-          "game": "The server is empty, the bot has started talking to itself."
+          "game": "The server is empty, the bouloulou has started talking to itself."
         },
         {
           "game": "Nobody's left. Even Bouloulou couldn't find anyone to gloat at.",
@@ -1801,7 +1801,7 @@
           "game": "🌅 The server is awake. Coffee's on you."
         },
         {
-          "game": "🎀 Official server opening! Ribbon cutter: a bot. Attendance: nobody yet."
+          "game": "🎀 Official server opening! Ribbon cutter: a bouloulou. Attendance: nobody yet."
         },
         {
           "game": "📣 Maintenance is over. Back to your jobs... I mean, your games."
@@ -1831,7 +1831,7 @@
           "game": "🏪 We're open. Customers welcome, thieves beware."
         },
         {
-          "game": "🤖 The bot is back from its absence. Ready to comment on everything."
+          "game": "🤖 The bouloulou is back from its absence. Ready to comment on everything."
         },
         {
           "game": "The server is up.",
@@ -2304,7 +2304,7 @@
         },
         {
           "game": "When you grow up, {player}, you'll get permission.",
-          "tg": "👨‍👦 {player}: “I want to make a backup.”\nThe bot: “When you grow up.”"
+          "tg": "👨‍👦 {player}: “I want to make a backup.”\nThe bouloulou: “When you grow up.”"
         },
         {
           "game": "That button is for admins only, {player}. Another button? There isn't one.",
@@ -2431,7 +2431,7 @@
       ]
     },
     "bot_roast": {
-      "description": "Random roast from the bot aimed at a player. Placeholders: {player}, {by}",
+      "description": "Random roast from the bouloulou aimed at a player. Placeholders: {player}, {by}",
       "available_value": false,
       "lines": [
         {
@@ -2500,7 +2500,7 @@
         },
         {
           "game": "{player}, if there were an achievement called “What are you doing?” you'd have unlocked it long ago.",
-          "tg": "The bot is talking about {player}, but if he gets upset, nobody say I started it 😂"
+          "tg": "The bouloulou is talking about {player}, but if he gets upset, nobody say I started it 😂"
         },
         {
           "game": "{player}, I'm a program and still my decisions are smarter than yours. Shall we discuss it?",
@@ -2512,7 +2512,7 @@
         },
         {
           "game": "{player}, the server is spending extra resources just to process your decisions.",
-          "tg": "Folks, I'm a bot, and even I see the problem more clearly than its owner."
+          "tg": "Folks, I'm a bouloulou, and even I see the problem more clearly than its owner."
         },
         {
           "game": "{player}, if I gave you a map you'd get lost in the map itself.",
@@ -2546,7 +2546,7 @@
           "game": "{player}, I want to update my AI, it's clearly being affected by your gameplay."
         },
         {
-          "game": "{player}, I'm a bot and I know I have to learn from mistakes... what's your excuse?"
+          "game": "{player}, I'm a bouloulou and I know I have to learn from mistakes... what's your excuse?"
         },
         {
           "game": "{player}, I'm not attacking you; I'm just summarizing what happened.",
@@ -2555,7 +2555,7 @@
       ]
     },
     "bot_self_roast": {
-      "description": "The bot roasts itself to give it personality.",
+      "description": "The bouloulou roasts itself to give it personality.",
       "available_value": false,
       "lines": [
         {
@@ -2583,8 +2583,8 @@
           "tg": "📶 If the internet goes down, I'll talk to myself. I've started practicing."
         },
         {
-          "game": "I'm not a bot. I'm an undocumented feature.",
-          "tg": "📎 I'm not a bot. I'm an undocumented feature."
+          "game": "I'm not a bouloulou. I'm an undocumented feature.",
+          "tg": "📎 I'm not a bouloulou. I'm an undocumented feature."
         },
         {
           "game": "I predicted the future. It turned out to be the same as the present, only worse.",
@@ -2620,7 +2620,7 @@
         },
         {
           "game": "I'm trying to be mysterious and scary, but I'll probably throw an error message.",
-          "tg": "I'm a bot, not a sage. Let's agree on that point."
+          "tg": "I'm a bouloulou, not a sage. Let's agree on that point."
         },
         {
           "game": "If I got paid per death, I'd have bought the server by now and moved it to another planet.",
@@ -2628,12 +2628,12 @@
         },
         {
           "game": "If I mess things up between you, remember I have no hands to fix anything.",
-          "tg": "I'm a bot and I know my limits. Sometimes. Depending on the version."
+          "tg": "I'm a bouloulou and I know my limits. Sometimes. Depending on the version."
         }
       ]
     },
     "ambient_online": {
-      "description": "Random bot remarks while players are online: facts, challenges, riddles, reminders, plus a few eerie ones. Placeholders: {player}, {count} (players online), {hour}",
+      "description": "Random bouloulou remarks while players are online: facts, challenges, riddles, reminders, plus a few eerie ones. Placeholders: {player}, {count} (players online), {hour}",
       "available_value": false,
       "lines": [
         {
@@ -2689,8 +2689,8 @@
           "tg": "💧 Friendly reminder: drink water, stretch, and remember there's a world outside the screen."
         },
         {
-          "game": "Players online now: {count}. Time: {hour}. Atmosphere: excellent, according to the bot.",
-          "tg": "📊 Quick stats: players online {count}, time {hour}.\nAtmosphere: excellent (according to the bot)."
+          "game": "Players online now: {count}. Time: {hour}. Atmosphere: excellent, according to the bouloulou.",
+          "tg": "📊 Quick stats: players online {count}, time {hour}.\nAtmosphere: excellent (according to the bouloulou)."
         },
         {
           "game": "Project idea: build an elevator from top to bottom. Has nobody built one?",
@@ -2730,7 +2730,7 @@
         },
         {
           "game": "I'm guessing who will die first: my nomination is {player}. No offense intended.",
-          "tg": "🎲 The bot's prediction for the first death: {player}.\nReasoning: a gut feeling."
+          "tg": "🎲 The bouloulou's prediction for the first death: {player}.\nReasoning: a gut feeling."
         },
         {
           "game": "If life were a movie, this server would be a dubbed series: nobody understands anything.",
@@ -2758,7 +2758,7 @@
         },
         {
           "game": "Challenge: 5 minutes without anyone complaining about luck. It won't work.",
-          "tg": "🤐 Challenge: 5 minutes with no complaints about luck.\n(Bot's prediction: spectacular failure.)"
+          "tg": "🤐 Challenge: 5 minutes with no complaints about luck.\n(Bouloulou's prediction: spectacular failure.)"
         },
         {
           "game": "Phantoms show up when you don't sleep for several days. Sleep, or take responsibility.",
@@ -2838,7 +2838,7 @@
       "lines": [
         {
           "game": "The logs at {hour}: there's a new line I didn't write.",
-          "tg": "🌘 The logs at {hour}: there's a new line the bot didn't write."
+          "tg": "🌘 The logs at {hour}: there's a new line the bouloulou didn't write."
         },
         {
           "game": "{player}, haven't you slept in a while? The phantom is asking about you.",
@@ -2955,7 +2955,7 @@
           "game": "🤖 Nobody here? ...me neither. I'm talking to myself."
         },
         {
-          "game": "📔 Bot's diary, {hour}: the server is empty. I'm not."
+          "game": "📔 Bouloulou's diary, {hour}: the server is empty. I'm not."
         },
         {
           "game": "🗼 I'm the server's lighthouse. My light's on... and there are no ships."
@@ -3061,7 +3061,7 @@
         },
         {
           "game": "Remember the last achievement before [{advancement}]? I don't.",
-          "tg": "🧠 Do you remember the last achievement before {player}'s [{advancement}]? The bot doesn't."
+          "tg": "🧠 Do you remember the last achievement before {player}'s [{advancement}]? The bouloulou doesn't."
         },
         {
           "game": "Congrats on [{advancement}], {player}. But the name in the log was written in a different handwriting.",
