@@ -61,6 +61,15 @@ class BackupCommandAuthTests(unittest.TestCase):
             self.bot.handle_chat_command("steve", "!backup")
         request_backup.assert_called_once_with("steve")
 
+    def test_missing_backup_tools_are_reported_in_game(self):
+        self.players_file.write_text(json.dumps({"backup_players": ["steve"], "configured": True,
+                                                "allow_all": False}), encoding="utf-8")
+        with mock.patch.object(self.bot, "request_backup", return_value="missing_tools"), \
+                mock.patch.object(self.bot, "game_say") as say:
+            self.bot.handle_chat_command("steve", "!backup")
+        self.assertIn("p7zip-full", say.call_args.args[0])
+        self.assertIn("gnupg", say.call_args.args[0])
+
 
 if __name__ == "__main__":
     unittest.main()

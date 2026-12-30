@@ -19,8 +19,8 @@ INSTANT=false
 
 log() { echo "[$(date '+%F %T')] $*"; }
 
-command -v 7z > /dev/null || { echo "7z not found. Run: apt install -y p7zip-full"; exit 1; }
-command -v gpg > /dev/null || { echo "gpg not found. Run: apt install -y gnupg"; exit 1; }
+command -v 7z > /dev/null || { echo "7z not found. Run: sudo apt install python3 p7zip-full gnupg"; exit 1; }
+command -v gpg > /dev/null || { echo "gpg not found. Run: sudo apt install python3 p7zip-full gnupg"; exit 1; }
 if [ ! -s "$KEY_FILE" ] || [ -L "$KEY_FILE" ] ||
    [ "$(stat -c %a "$KEY_FILE" 2>/dev/null)" != 600 ] ||
    [ "$(stat -c %u "$KEY_FILE" 2>/dev/null)" != "$(id -u)" ] ||

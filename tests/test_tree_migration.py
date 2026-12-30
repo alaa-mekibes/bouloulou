@@ -1,7 +1,6 @@
 import os
 import pathlib
 import shutil
-import subprocess
 import tempfile
 import unittest
 
@@ -56,11 +55,18 @@ esac
             "/.telegram.env\n/texts.json\n/responses.json\n/backup_players.json\n",
             encoding="utf-8",
         )
-        self.old_updater = self.prepare_script(
-            subprocess.run(["git", "show", "0994803:update.sh"], cwd=ROOT,
-                           capture_output=True, text=True, check=True).stdout
-        )
+        self.old_updater = self.prepare_script(self.legacy_updater_source())
         self.commit_v140()
+
+    @staticmethod
+    def legacy_updater_source():
+        source = (ROOT / "scripts" / "update.sh").read_text(encoding="utf-8")
+        start = source.index("snapshot_system_files() {")
+        end = source.index("bot_is_healthy() {")
+        return (source[:start] + source[end:]) \
+            .replace("snapshot_system_files\n", "") \
+            .replace("migrate_layout\n", "") \
+            .replace("  restore_system_files\n", "")
 
     def prepare_script(self, source):
         return (source

@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from tests import bot_harness  # noqa: F401
@@ -147,6 +148,23 @@ class TelegramBackupAuthTests(unittest.TestCase):
         self.assertEqual(api.call_count, 2)
         backup.assert_called_once_with("Alaa")
         cancel.assert_called_once_with("Alaa")
+
+    def test_missing_backup_tools_reply_to_verified_admin(self):
+        bot = load_bot()
+        bot.TEXTS_FILE = str(Path(__file__).resolve().parents[1] / "language" / "en" / "texts.json")
+        bot.EXTRA_CHAT = GROUP
+        bot.ALLOWED_CHATS.add(GROUP)
+        message = {"chat": {"id": GROUP}, "from": {"id": 42, "first_name": "Alaa"},
+                   "text": "/backup", "date": 1_000_000}
+        with mock.patch.object(bot.time, "time", return_value=1_000_000), \
+                mock.patch.object(bot, "tg_api", return_value={
+                    "ok": True, "result": {"status": "administrator"}}), \
+                mock.patch.object(bot, "request_backup", return_value="missing_tools"), \
+                mock.patch.object(bot, "tg_send") as send:
+            bot.handle_tg({"message": message}, message)
+        self.assertIn("p7zip-full", send.call_args.args[0])
+        self.assertIn("gnupg", send.call_args.args[0])
+        self.assertEqual(send.call_args.args[1], GROUP)
 
 
 if __name__ == "__main__":

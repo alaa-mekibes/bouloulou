@@ -17,6 +17,20 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class BackupLockTests(unittest.TestCase):
+    def test_missing_backup_tool_message_survives_old_text_templates(self):
+        bot = load_bot()
+        self.assertIn("sudo apt install python3 p7zip-full gnupg",
+                      bot.missing_backup_tools_message())
+
+    def test_missing_backup_tool_does_not_start_countdown_or_worker(self):
+        bot = load_bot()
+        with mock.patch.object(bot.shutil, "which", side_effect=lambda name: None if name == "7z" else "/usr/bin/gpg"), \
+                mock.patch.object(bot, "backup_running", return_value=False), \
+                mock.patch.object(bot.threading, "Thread") as worker:
+            self.assertEqual(bot.request_backup("alex"), "missing_tools")
+        worker.assert_not_called()
+        self.assertFalse(bot.countdown_active)
+
     def test_bot_uses_same_lock_path_as_backup_script(self):
         bot = load_bot()
         self.assertEqual(bot.LOCK_FILE, "/tmp/mc_backup.lock")
@@ -93,7 +107,7 @@ class BackupLockTests(unittest.TestCase):
         key.parent.mkdir(mode=0o700)
         key.write_text("fixture-key-for-tests\n")
         key.chmod(0o600)
-        shutil.copyfile(ROOT / "bot_config.py", tmp / "bot_config.py")
+        shutil.copyfile(ROOT / "bot" / "bot_config.py", tmp / "bot_config.py")
         script = tmp / "backup.sh"
         source = (ROOT / "scripts" / "backup.sh").read_text(encoding="utf-8")
         for original, replacement in (
@@ -294,13 +308,14 @@ esac
         for tool in ("7z", "gpg"):
             with self.subTest(tool=tool):
                 executable = self.bin / tool
-                executable.unlink()
+                executable.unlink(missing_ok=True)
                 self.env["PATH"] = shell_path(self.bin)
                 if self.calls.exists():
                     self.calls.unlink()
                 result = self.backup()
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(tool, result.stdout + result.stderr)
+                self.assertIn("apt install python3 p7zip-full gnupg", result.stdout + result.stderr)
                 self.assertEqual(self.docker_calls(), [])
                 self.write_command(tool, "#!/bin/sh\nexit 0\n")
 

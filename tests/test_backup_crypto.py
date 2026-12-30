@@ -54,8 +54,11 @@ class EncryptedBackupTests(BackupServerStateTests):
 class RealCryptoTests(BackupServerStateTests):
     def setUp(self):
         super().setUp()
-        self.bin.joinpath("7z").unlink()
-        self.bin.joinpath("gpg").unlink()
+        self.bin.joinpath("7z").unlink(missing_ok=True)
+        self.bin.joinpath("gpg").unlink(missing_ok=True)
+        gnupg_home = self.root / "gnupg"
+        gnupg_home.mkdir(mode=0o700)
+        self.env["GNUPGHOME"] = str(gnupg_home)
         self.key.write_text("real-crypto-fixture-secret\n", encoding="utf-8")
         (self.server / "data").mkdir()
         (self.server / "data" / "server.properties").write_text("rcon.password=fixture-only\n")
@@ -72,7 +75,7 @@ class RealCryptoTests(BackupServerStateTests):
         decrypt = run(
             ["gpg", "--batch", "--yes", "--pinentry-mode", "loopback",
              "--passphrase-file", str(self.key), "--output", str(decrypted),
-             "--decrypt", str(archive)], self.root,
+             "--decrypt", str(archive)], self.root, env=self.env,
         )
         self.assertEqual(decrypt.returncode, 0, decrypt.stderr)
         extracted = run(["7z", "x", str(decrypted), "-o" + str(restored), "-y"], self.root)

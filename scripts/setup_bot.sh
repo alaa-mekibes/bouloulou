@@ -6,21 +6,6 @@ if [ "$EUID" -ne 0 ]; then
   exit 1
 fi
 
-# Backup prerequisites must be ready before bot credentials, service, or cron change.
-if ! command -v 7z >/dev/null || ! command -v gpg >/dev/null; then
-    echo "[+] Installing p7zip-full and gnupg for encrypted backups..."
-    if ! apt-get update || ! apt-get install -y p7zip-full gnupg; then
-        echo "[-] Could not install p7zip-full and gnupg. Bot setup stopped."
-        exit 1
-    fi
-fi
-for tool in 7z gpg; do
-    if ! command -v "$tool" >/dev/null; then
-        echo "[-] $tool is still missing after installation. Bot setup stopped."
-        exit 1
-    fi
-done
-
 KEY_FILE="/root/.config/bouloulou/backup.passphrase"
 KEY_DIR=$(dirname "$KEY_FILE")
 umask 077
@@ -50,7 +35,7 @@ fi
 if [ ! -f "$KEY_FILE" ] || [ ! -s "$KEY_FILE" ] || [ -L "$KEY_FILE" ] ||
    [ "$(stat -c %a "$KEY_FILE" 2>/dev/null)" != 600 ] ||
    [ "$(stat -c %u "$KEY_FILE" 2>/dev/null)" != "$(id -u)" ]; then
-    echo "[-] Encryption key must be a root-owned 0600 regular file: $KEY_FILE"
+    echo "[-] Missing or insecure encryption key at $KEY_FILE (must be root-owned 0600 regular file)."
     exit 1
 fi
 echo "[i] Keep an offline copy of $KEY_FILE. Without it, encrypted backups cannot be restored."

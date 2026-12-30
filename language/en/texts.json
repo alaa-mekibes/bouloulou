@@ -27,6 +27,7 @@
   "backup.busy": "⏳ <b>A backup is already in progress.</b>",
   "backup.countdown_running": "⏳ <b>The backup countdown is already running.</b>",
   "backup.received": "📥 <b>Command received.</b> Preparing the backup.",
+  "backup.missing_tools": "Backups require 7z and gpg. Run: {command}",
   "backup.countdown_game": "📦 A backup is already being prepared! Type !cancel if you want to cancel it.",
   "cancel.admin_only": "🔒 <b>Only administrators can cancel backups.</b>",
   "cancel.done": "🛑 <b>The backup has been canceled.</b>",

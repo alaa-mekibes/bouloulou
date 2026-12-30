@@ -21,6 +21,7 @@ class BackupSetupTests(unittest.TestCase):
         self.key_dir = self.root / "keys"
         self.key = self.key_dir / "backup.passphrase"
         self.calls = self.root / "calls"
+        self.calls.write_text("", encoding="utf-8")
         source = (ROOT / "scripts" / "setup_bot.sh").read_text(encoding="utf-8")
         source = source.replace('if [ "$EUID" -ne 0 ]; then', 'if false; then')
         source = source.replace("/root/bouloulou", shell_path(self.project))
@@ -32,14 +33,9 @@ class BackupSetupTests(unittest.TestCase):
         self.env["TEST_BIN"] = shell_path(self.bin)
         self.env["TEST_CALLS"] = shell_path(self.calls)
         self.write_command("python3", '#!/bin/bash\necho configure >> "$TEST_CALLS"\nexit 1\n')
-        self.write_command("apt-get", """#!/bin/bash
-echo "$*" >> "$TEST_CALLS"
-[ "${TEST_APT_FAIL:-0}" = 0 ] || exit 1
-if [ "${TEST_LEAVE_MISSING:-0}" = 0 ]; then
-  printf '#!/bin/bash\\nexit 0\\n' > "$TEST_BIN/7z"
-  chmod +x "$TEST_BIN/7z"
-fi
-""")
+        self.write_command("apt-get", '#!/bin/bash\necho apt-get >> "$TEST_CALLS"\nexit 1\n')
+        self.write_command("7z", "#!/bin/bash\nexit 0\n")
+        self.write_command("gpg", "#!/bin/bash\nexit 0\n")
 
     def write_command(self, name, contents):
         path = self.bin / name
@@ -53,28 +49,28 @@ fi
             return run(["bash", shell_path(self.script)], self.root,
                        stdin=stdin, env={**self.env, **env}, timeout=15)
 
-    def test_installs_missing_archive_tool_before_bot_config(self):
+    def test_missing_archive_tool_does_not_block_bot_setup(self):
+        (self.bin / "7z").unlink()
         result = self.launch()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("install", self.calls.read_text())
-        self.assertIn("p7zip-full", self.calls.read_text())
-        self.assertIn("gnupg", self.calls.read_text())
-        self.assertIn("configure", self.calls.read_text())
+        self.assertEqual(self.calls.read_text(), "configure\n")
+        self.assertTrue(self.key.is_file())
+        self.assertNotIn("apt-get", self.calls.read_text())
+
+    def test_missing_gpg_does_not_block_bot_setup(self):
+        (self.bin / "gpg").unlink()
+        result = self.launch()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.calls.read_text(), "configure\n")
+        self.assertTrue(self.key.is_file())
+        self.assertNotIn("apt-get", self.calls.read_text())
+
+    def test_present_tools_provision_key_without_installing(self):
+        result = self.launch()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.calls.read_text(), "configure\n")
         self.assertTrue(self.key.is_file())
         self.assertNotIn(self.key.read_text().strip(), result.stdout)
-
-    def test_failed_install_stops_before_config_and_service(self):
-        result = self.launch(TEST_APT_FAIL="1")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("p7zip", result.stdout + result.stderr)
-        self.assertNotIn("configure", self.calls.read_text())
-        self.assertFalse(self.key.exists())
-
-    def test_missing_tool_after_install_stops_before_config(self):
-        result = self.launch(TEST_LEAVE_MISSING="1")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("7z", result.stdout + result.stderr)
-        self.assertNotIn("configure", self.calls.read_text())
 
     def test_existing_key_is_not_replaced(self):
         self.key_dir.mkdir(mode=0o700)

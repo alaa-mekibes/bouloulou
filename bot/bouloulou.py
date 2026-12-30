@@ -6,6 +6,7 @@ import json
 import os
 import random
 import re
+import shutil
 import subprocess
 import threading
 import time
@@ -648,6 +649,14 @@ def backup_running():
         os.close(fd)
 
 
+def missing_backup_tools_message():
+    command = "sudo apt install python3 p7zip-full gnupg"
+    message = txt("backup.missing_tools", command=command)
+    if message == "backup.missing_tools":
+        return f"Backups require 7z and gpg. Run: {command}"
+    return message
+
+
 def request_backup(who):
     global countdown_active
     with STATE_LOCK:
@@ -655,6 +664,8 @@ def request_backup(who):
             return "countdown"
         if backup_running():
             return "busy"
+        if not shutil.which("7z") or not shutil.which("gpg"):
+            return "missing_tools"
         countdown_active = True
     cancel_event.clear()
     threading.Thread(target=backup_worker, args=(who,), daemon=True).start()
@@ -856,6 +867,8 @@ def handle_tg(upd, m):
             tg_send(txt("backup.busy"), chat, html_mode=True)
         elif status == "countdown":
             tg_send(txt("backup.countdown_running"), chat, html_mode=True)
+        elif status == "missing_tools":
+            tg_send(missing_backup_tools_message(), chat, html_mode=True)
         else:
             tg_send(txt("backup.received"), chat, html_mode=True)
     elif head == "/cancel":
@@ -1000,6 +1013,8 @@ def handle_chat_command(player, text):
             announce("backup_busy", to_tg=False, player=player)
         elif status == "countdown":
             game_say(txt("backup.countdown_game"), "yellow")
+        elif status == "missing_tools":
+            game_say(missing_backup_tools_message(), "yellow")
     elif cmd == "!cancel":
         if not cancel_backup(player):
             game_say(txt("cancel.nothing_game"), "gray")
