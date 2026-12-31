@@ -187,7 +187,8 @@ class CrossInterfaceTests(LockingTests):
 
     def test_group_writable_nonsticky_lock_directory_is_rejected(self):
         directory = self.root / "group-writable"
-        directory.mkdir(mode=0o770)
+        directory.mkdir()
+        directory.chmod(0o770)
         self.common = directory / "operation.lock"
         self.assertEqual(self.broker()["error"]["code"], "unavailable")
 
