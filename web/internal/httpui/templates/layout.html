@@ -1,0 +1,82 @@
+{{define "head"}}<!doctype html>
+<html lang="en" data-theme="{{.Theme}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false}'>
+  <title>{{if .Title}}{{.Title}} · {{end}}Bouloulou</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body class="min-h-screen bg-bg font-sans text-text antialiased">
+{{end}}
+
+{{define "footer"}}</body>
+</html>{{end}}
+
+{{define "nav-links"}}
+<a href="/" class="nav-link{{if eq .Page "server"}} nav-link-active{{end}}"{{if eq .Page "server"}} aria-current="page"{{end}}>{{icon "server"}}<span>Server</span></a>
+<a href="/logs" class="nav-link{{if eq .Page "logs"}} nav-link-active{{end}}"{{if eq .Page "logs"}} aria-current="page"{{end}}>{{icon "scroll-text"}}<span>Logs</span></a>
+<a href="/console" class="nav-link{{if eq .Page "console"}} nav-link-active{{end}}"{{if eq .Page "console"}} aria-current="page"{{end}}><span>Console</span></a>
+<a href="/players" class="nav-link{{if eq .Page "players"}} nav-link-active{{end}}"{{if eq .Page "players"}} aria-current="page"{{end}}><span>Players</span></a>
+<a href="/backups" class="nav-link{{if eq .Page "backups"}} nav-link-active{{end}}"{{if eq .Page "backups"}} aria-current="page"{{end}}><span>Backups</span></a>
+<a href="/settings" class="nav-link{{if eq .Page "settings"}} nav-link-active{{end}}"{{if eq .Page "settings"}} aria-current="page"{{end}}><span>Settings</span></a>
+<a href="/bot" class="nav-link{{if eq .Page "bot"}} nav-link-active{{end}}"{{if eq .Page "bot"}} aria-current="page"{{end}}><span>Bot</span></a>
+<a href="/account" class="nav-link{{if eq .Page "account"}} nav-link-active{{end}}"{{if eq .Page "account"}} aria-current="page"{{end}}>{{icon "user"}}<span>Account</span></a>
+{{end}}
+
+{{define "shell-start"}}{{template "head" .}}
+<a href="#main-content" class="skip-link">Skip to content</a>
+<div class="min-h-screen md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
+  <header class="border-b border-border bg-surface md:border-b-0 md:border-r">
+    <div class="flex items-center justify-between gap-3 px-4 py-3 md:block md:px-3 md:py-4">
+      <a href="/" class="flex items-center gap-2 rounded-md text-sm font-semibold tracking-tight text-text">
+        <span class="brand-mark">{{icon "server"}}</span><span>Bouloulou</span>
+      </a>
+      <details class="relative md:hidden">
+        <summary class="btn" aria-label="Open navigation menu">{{icon "menu"}}<span>Menu</span></summary>
+        <nav class="absolute right-0 z-10 mt-2 w-44 space-y-1 rounded-md border border-border bg-surface p-2" aria-label="Primary mobile">
+          {{template "nav-links" .}}
+        </nav>
+      </details>
+      <nav class="mt-5 hidden space-y-1 md:block" aria-label="Primary">
+        {{template "nav-links" .}}
+      </nav>
+    </div>
+  </header>
+  <div class="min-w-0">
+    <main id="main-content" class="mx-auto w-full max-w-3xl px-4 py-6 md:px-8" tabindex="-1">{{end}}
+
+{{define "shell-end"}}</main>
+  </div>
+</div>
+{{template "footer" .}}{{end}}
+
+{{define "feedback"}}{{with .Feedback}}
+<div data-feedback tabindex="-1" role="{{if eq .Kind "success"}}status{{else}}alert{{end}}" class="alert {{if eq .Kind "success"}}alert-success{{else if or (eq .Kind "busy") (eq .Kind "warning")}}alert-warning{{else}}alert-error{{end}}">
+  {{if eq .Kind "success"}}{{icon "circle-check"}}{{else}}{{icon "triangle-alert"}}{{end}}
+  <div class="min-w-0">
+    <p class="font-medium">{{.Title}}</p>
+    {{if .Message}}<p class="text-muted">{{.Message}}</p>{{end}}
+  </div>
+</div>
+{{end}}{{end}}
+
+{{define "log-lines"}}{{if eq .State "ok"}}
+<pre class="log-viewer" tabindex="0" aria-label="{{.Label}}">{{range .Lines}}{{.}}
+{{end}}</pre>
+{{else if eq .State "empty"}}
+<p class="empty-state" role="status">No recent log output.</p>
+{{else if eq .State "pending"}}
+<p class="text-sm text-muted" role="status">Logs will refresh after the server operation finishes.</p>
+{{else}}
+<div class="alert alert-error" role="alert">
+  {{icon "triangle-alert"}}
+  <div class="min-w-0">
+    <p class="font-medium">Could not read recent logs.</p>
+    <p class="text-muted">{{.Message}}</p>
+  </div>
+</div>
+{{end}}{{end}}

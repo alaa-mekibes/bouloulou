@@ -1,0 +1,18 @@
+[Unit]
+Description=Bouloulou restricted Minecraft dashboard broker
+After=network.target
+
+[Service]
+Type=simple
+User=root
+Group=bouloulou-dashboard
+RuntimeDirectory=bouloulou-dashboard
+RuntimeDirectoryMode=0750
+ExecStart=/usr/bin/python3 -B /opt/bouloulou-dashboard/current/broker/dashboard_broker.py
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

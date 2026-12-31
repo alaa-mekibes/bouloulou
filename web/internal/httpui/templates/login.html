@@ -1,0 +1,28 @@
+{{define "login-page"}}{{template "head" .}}
+<main class="flex min-h-screen items-center justify-center px-4 py-10">
+  <div class="w-full max-w-sm">
+    <div class="mb-5 flex items-center gap-2 text-text">
+      <span class="brand-mark">{{icon "server"}}</span>
+      <span class="text-base font-semibold tracking-tight">Bouloulou</span>
+    </div>
+    <section class="rounded-lg border border-border bg-surface p-5" aria-labelledby="login-title">
+      <div class="mb-4 space-y-1">
+        <h1 id="login-title" class="text-lg font-semibold">Sign in</h1>
+        <p class="text-sm text-muted">Manage your Minecraft server.</p>
+      </div>
+      {{if .LoginMessage}}
+      <div class="alert alert-info mb-4" role="status">{{icon "circle-check"}}<p>{{.LoginMessage}}</p></div>
+      {{end}}
+      {{template "feedback" .}}
+      <form method="post" action="/login" class="mt-4 space-y-4">
+        <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+        <div class="space-y-1">
+          <label for="password" class="block text-sm font-medium">Password</label>
+          <input id="password" name="password" type="password" class="input" autocomplete="current-password" required autofocus>
+        </div>
+        <button type="submit" class="btn btn-primary w-full">{{icon "key-round"}}<span>Sign in</span></button>
+      </form>
+    </section>
+  </div>
+</main>
+{{template "footer" .}}{{end}}

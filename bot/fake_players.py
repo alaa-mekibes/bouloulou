@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import stat as stat_module
 import sys
 import tempfile
 
@@ -47,6 +48,8 @@ def compile_rules(data):
 
 
 def read_rules(path):
+    if os.path.islink(path):
+        raise ValueError("rules file must not be a symlink")
     try:
         with open(path, encoding="utf-8") as stream:
             data = json.load(stream)
@@ -64,6 +67,8 @@ def edit_rule(path, kind, operation, value):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("rule must not be empty")
     value = value.strip()
+    if len(value) > 256:
+        raise ValueError("rule is too long")
     if kind == "patterns":
         try:
             re.compile(value)
@@ -84,17 +89,31 @@ def edit_rule(path, kind, operation, value):
         del entries[index]
     data[kind] = entries
     compile_rules(data)
+    if os.path.islink(path):
+        raise ValueError("rules file must not be a symlink")
+    try:
+        mode = stat_module.S_IMODE(os.stat(path).st_mode)
+    except FileNotFoundError:
+        mode = 0o600
     directory = os.path.dirname(os.path.abspath(path))
     fd, temp_path = tempfile.mkstemp(prefix=".fake_players.", suffix=".tmp", dir=directory)
     try:
+        os.fchmod(fd, mode)
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump(data, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(temp_path, path)
     finally:
         if os.path.exists(temp_path):
             os.unlink(temp_path)
     return True
+
+
+def public_rules(path):
+    data = read_rules(path)
+    return {kind: _entries(data, kind) for kind in KINDS}
 
 
 def main(argv=None):

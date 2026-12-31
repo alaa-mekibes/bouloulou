@@ -1,0 +1,23 @@
+[Unit]
+Description=Bouloulou optional web dashboard
+Requires=bouloulou-dashboard-broker.service
+After=bouloulou-dashboard-broker.service
+
+[Service]
+Type=simple
+User=bouloulou-dashboard
+Group=bouloulou-dashboard
+StateDirectory=bouloulou-dashboard
+StateDirectoryMode=0700
+EnvironmentFile=/etc/bouloulou-dashboard/port.conf
+ExecStart=/opt/bouloulou-dashboard/current/dashboard serve --db /var/lib/bouloulou-dashboard/admin.db --broker /run/bouloulou-dashboard/broker.sock --listen ${BOULOLOU_LISTEN}
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/bouloulou-dashboard
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

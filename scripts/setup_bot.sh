@@ -72,13 +72,11 @@ if ! python3 "$PROJECT_DIR/bot/bot_config.py" configure "$PROJECT_DIR/.telegram.
     exit 1
 fi
 
-echo "[+] Cleaning old configuration files from $PROJECT_DIR..."
-rm -f "$PROJECT_DIR/responses.json"
-rm -f "$PROJECT_DIR/texts.json"
-
-echo "[+] Copying new language files ($SELECTED_LANG) to $PROJECT_DIR..."
-cp "$SOURCE_LANG_DIR/responses.json" "$PROJECT_DIR/responses.json"
-cp "$SOURCE_LANG_DIR/texts.json" "$PROJECT_DIR/texts.json"
+echo "[+] Saving language files ($SELECTED_LANG) to $PROJECT_DIR..."
+if ! python3 "$PROJECT_DIR/bot/bot_config.py" activate-language "$PROJECT_DIR" "$SELECTED_LANG"; then
+    echo "[-] Language files were not changed."
+    exit 1
+fi
 
 # Setup Systemd Service using your exact template configuration
 BOT_SERVICE_PATH="/etc/systemd/system/bouloulou.service"

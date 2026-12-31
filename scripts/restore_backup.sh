@@ -3,8 +3,17 @@ set -euo pipefail
 
 SERVER_DIR="/root/minecraft"
 BACKUP_DIR="/root/backups"
+OPERATION_LOCK="/run/lock/bouloulou-operation.lock"
+OPERATION_HELPER="/root/bouloulou/bot/operation_lock.py"
 
 fail() { echo "[-] $*" >&2; exit 1; }
+mode="interactive"
+case "${1:-}" in
+    --validate) mode="validate"; shift ;;
+    --confirmed) mode="confirmed"; shift ;;
+    --*) fail "Unknown restore mode." ;;
+esac
+[ "$#" -eq 1 ] || fail "Expected one backup directory."
 selected="${1:-}"
 name=$(basename -- "$selected")
 [[ "$name" =~ ^minecraft_[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}(-[0-9]{2})?$ ]] ||
@@ -23,6 +32,15 @@ legacy=("$selected"/*.7z.*)
 first="${archives[0]}"
 [ -f "$first" ] && [ ! -L "$first" ] && [ -s "$first" ] ||
     fail "Empty or unsafe archive volume: $first"
+
+if [ -z "${BOULOULOU_OPERATION_FD:-}" ]; then
+    if [ "$mode" = "interactive" ]; then
+        exec python3 "$OPERATION_HELPER" run restore "$0" "$@"
+    fi
+    exec python3 "$OPERATION_HELPER" run restore "$0" "--$mode" "$@"
+fi
+python3 "$OPERATION_HELPER" verify "$BOULOULOU_OPERATION_FD" ||
+    fail "Unsafe operation lock."
 
 work=$(mktemp -d "$(dirname "$SERVER_DIR")/.bouloulou-restore.XXXXXX")
 original_moved=false
@@ -57,9 +75,15 @@ mkdir -m 700 "$work/extract"
     fail "Archive extraction failed; old world unchanged."
 [ -f "$work/extract/minecraft/docker-compose.yml" ] ||
     fail "Restored archive is missing minecraft/docker-compose.yml; old world unchanged."
-echo "[!] WARNING: Restoring will overwrite current data in $SERVER_DIR."
-read -r -p "Proceed with restoring '$name'? [y/N]: " confirm
-[[ "$confirm" =~ ^[Yy]$ ]] || { echo "Restore cancelled; old world unchanged."; exit 0; }
+if [ "$mode" = "validate" ]; then
+    echo "Backup validated; old world unchanged."
+    exit 0
+fi
+if [ "$mode" = "interactive" ]; then
+    echo "[!] WARNING: Restoring will overwrite current data in $SERVER_DIR."
+    read -r -p "Proceed with restoring '$name'? [y/N]: " confirm
+    [[ "$confirm" =~ ^[Yy]$ ]] || { echo "Restore cancelled; old world unchanged."; exit 0; }
+fi
 
 state=$(docker inspect -f '{{.State.Running}}' minecraft-server) ||
     fail "Could not determine Minecraft state; old world unchanged."

@@ -1,0 +1,13 @@
+{
+  "name": "bouloulou-dashboard-assets",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Build-time Tailwind compilation recipe for the Bouloulou dashboard (not a runtime dependency).",
+  "scripts": {
+    "build": "npm run build:css",
+    "build:css": "tailwindcss -c tailwind.config.js -i input.css -o ../internal/httpui/static/app.css && node strip-comments.mjs ../internal/httpui/static/app.css"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.19"
+  }
+}

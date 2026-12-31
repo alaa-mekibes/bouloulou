@@ -1,0 +1,104 @@
+{{define "server-page"}}{{template "shell-start" .}}{{template "server-panel" .}}{{template "shell-end" .}}{{end}}
+
+{{define "server-panel"}}
+<section id="server-panel" class="space-y-6" data-state="{{.Server.State}}">
+  {{template "feedback" .}}
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="space-y-2">
+      <h1 class="text-xl font-semibold tracking-tight">Server</h1>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="status-badge status-{{.Server.State}}">
+          {{if eq .Server.State "running"}}{{icon "circle-check"}}{{else if eq .Server.State "busy"}}{{icon "loader-circle"}}{{else}}{{icon "triangle-alert"}}{{end}}
+          <span>{{.Server.Label}}</span>
+        </span>
+        <span class="text-sm text-muted">{{.Server.Detail}}</span>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="/" class="btn" hx-get="/" hx-select="#server-panel" hx-target="#server-panel" hx-swap="outerHTML" hx-indicator="#status-loading">{{icon "refresh-cw"}}<span>Refresh</span></a>
+      <span id="status-loading" class="htmx-indicator text-sm text-muted" role="status">{{icon "loader-circle"}}<span>Loading…</span></span>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2" aria-label="Server power actions">
+    {{if .Server.CanStart}}
+    <form method="post" action="/server/start" class="inline-flex flex-wrap items-center gap-2" hx-post="/server/start" hx-target="#server-panel" hx-swap="outerHTML" hx-indicator="#action-loading" hx-disabled-elt="find button">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <button type="submit" class="btn btn-primary" data-action="start">{{icon "play"}}<span>Start</span></button>
+      <span class="htmx-indicator text-sm text-muted" role="status">{{icon "loader-circle"}}<span>Starting server…</span></span>
+    </form>
+    {{else}}
+    <button type="button" class="btn btn-primary" data-action="start" disabled aria-disabled="true">{{icon "play"}}<span>Start</span></button>
+    {{end}}
+
+    {{if .Server.CanStop}}
+    <a href="/server/stop/confirm" class="btn btn-danger" data-action="stop" data-dialog-open="dialog-stop">{{icon "square"}}<span>Stop</span></a>
+    {{else}}
+    <button type="button" class="btn btn-danger" data-action="stop" disabled aria-disabled="true">{{icon "square"}}<span>Stop</span></button>
+    {{end}}
+
+    {{if .Server.CanRestart}}
+    <a href="/server/restart/confirm" class="btn" data-action="restart" data-dialog-open="dialog-restart">{{icon "rotate-cw"}}<span>Restart</span></a>
+    {{else}}
+    <button type="button" class="btn" data-action="restart" disabled aria-disabled="true">{{icon "rotate-cw"}}<span>Restart</span></button>
+    {{end}}
+
+    <span id="action-loading" class="htmx-indicator text-sm text-muted" role="status">{{icon "loader-circle"}}<span>Working…</span></span>
+  </div>
+
+  <section class="space-y-2" aria-labelledby="metrics-title">
+    <h2 id="metrics-title" class="text-sm font-semibold">Resource readings</h2>
+    {{if .Metrics.Ready}}
+    <dl class="space-y-1 text-sm">
+      <div><dt class="inline text-muted">Container CPU:</dt> <dd class="inline" data-live-metric="cpu">{{.Metrics.CPU}}</dd></div>
+      <div><dt class="inline text-muted">Container memory:</dt> <dd class="inline" data-live-metric="memory">{{.Metrics.Memory}}</dd> (<span data-live-metric="memory_percent">{{.Metrics.MemoryPercent}}</span>)</div>
+      <div><dt class="inline text-muted">Host disk:</dt> <dd class="inline" data-live-metric="host_disk">{{.Metrics.HostDisk}}</dd></div>
+      <div><dt class="inline text-muted">Server uptime:</dt> <dd class="inline" data-live-metric="uptime">{{.Metrics.Uptime}}</dd></div>
+    </dl>
+    <p data-monitor-state role="status" class="text-sm text-muted">Connecting live readings…</p>
+    {{else}}<p class="empty-state" role="status">{{.Metrics.Error}}</p>{{end}}
+  </section>
+
+  <section class="space-y-2" aria-labelledby="recent-logs-title">
+    <div class="flex items-center justify-between gap-2">
+      <h2 id="recent-logs-title" class="text-sm font-semibold">Recent logs</h2>
+      <a href="/logs" class="link">View all logs</a>
+    </div>
+    {{template "log-lines" .Logs}}
+  </section>
+  {{template "dialogs" .}}
+</section>
+{{end}}
+
+{{define "dialogs"}}
+{{if .Server.CanStop}}
+<dialog id="dialog-stop" class="dialog" aria-labelledby="dialog-stop-title" aria-describedby="dialog-stop-desc">
+  <div class="space-y-4 p-5">
+    <h2 id="dialog-stop-title" class="text-lg font-semibold">Stop Minecraft server?</h2>
+    <p id="dialog-stop-desc" class="text-sm text-muted">Players will be disconnected and the server will stop. You can start it again later.</p>
+    <form method="post" action="/server/stop" class="flex flex-wrap items-center gap-2" data-confirm-form hx-post="/server/stop" hx-target="#server-panel" hx-swap="outerHTML" hx-indicator="#dialog-stop-loading" hx-disabled-elt="find button">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <input type="hidden" name="confirm" value="stop">
+      <button type="submit" class="btn btn-danger">{{icon "square"}}<span>Stop server</span></button>
+      <button type="button" class="btn" data-dialog-close>Cancel</button>
+      <span id="dialog-stop-loading" class="htmx-indicator text-sm text-muted" role="status">{{icon "loader-circle"}}<span>Stopping server…</span></span>
+    </form>
+  </div>
+</dialog>
+{{end}}
+{{if .Server.CanRestart}}
+<dialog id="dialog-restart" class="dialog" aria-labelledby="dialog-restart-title" aria-describedby="dialog-restart-desc">
+  <div class="space-y-4 p-5">
+    <h2 id="dialog-restart-title" class="text-lg font-semibold">Restart Minecraft server?</h2>
+    <p id="dialog-restart-desc" class="text-sm text-muted">Players will be disconnected briefly while the server restarts.</p>
+    <form method="post" action="/server/restart" class="flex flex-wrap items-center gap-2" data-confirm-form hx-post="/server/restart" hx-target="#server-panel" hx-swap="outerHTML" hx-indicator="#dialog-restart-loading" hx-disabled-elt="find button">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <input type="hidden" name="confirm" value="restart">
+      <button type="submit" class="btn btn-danger">{{icon "rotate-cw"}}<span>Restart server</span></button>
+      <button type="button" class="btn" data-dialog-close>Cancel</button>
+      <span id="dialog-restart-loading" class="htmx-indicator text-sm text-muted" role="status">{{icon "loader-circle"}}<span>Restarting server…</span></span>
+    </form>
+  </div>
+</dialog>
+{{end}}
+{{end}}

@@ -70,6 +70,10 @@ class RealArchiveTests(BackupServerStateTests):
         source = (ROOT / "scripts" / "restore_backup.sh").read_text(encoding="utf-8")
         source = source.replace("/root/minecraft", str(self.server))
         source = source.replace("/root/backups", str(self.root / "backups"))
+        source = source.replace("/run/lock/bouloulou-operation.lock",
+                                str(self.root / "operation.lock"))
+        source = source.replace("/root/bouloulou/bot/operation_lock.py",
+                                str(self.root / "operation_lock.py"))
         script = self.root / "restore_backup.sh"
         script.write_text(source, encoding="utf-8")
         restored = run(["bash", str(script), str(archive.parent)], self.root,

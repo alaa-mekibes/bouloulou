@@ -1,0 +1,23 @@
+{{define "confirm-page"}}{{template "shell-start" .}}
+<section class="max-w-lg space-y-4">
+  <h1 class="text-xl font-semibold tracking-tight">{{.Confirm.Title}}</h1>
+  <p class="text-sm text-muted">{{.Confirm.Description}}</p>
+  {{if .Confirm.Available}}
+  <form method="post" action="{{.Confirm.Action}}" class="flex flex-wrap items-center gap-2">
+    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+    <input type="hidden" name="confirm" value="{{.Confirm.Value}}">
+    <button type="submit" class="btn btn-danger">{{if eq .Confirm.Value "stop"}}{{icon "square"}}{{else}}{{icon "rotate-cw"}}{{end}}<span>{{.Confirm.Submit}}</span></button>
+    <a href="/" class="btn"><span>Cancel</span></a>
+  </form>
+  {{else}}
+  <div class="alert alert-warning" role="alert">
+    {{icon "triangle-alert"}}
+    <div class="min-w-0">
+      <p class="font-medium">Action unavailable</p>
+      <p class="text-muted">{{.Confirm.Message}}</p>
+    </div>
+  </div>
+  <a href="/" class="btn"><span>Back to server</span></a>
+  {{end}}
+</section>
+{{template "shell-end" .}}{{end}}

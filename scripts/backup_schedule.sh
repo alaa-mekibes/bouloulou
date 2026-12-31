@@ -5,7 +5,24 @@ BACKUP_SCRIPT="/root/bouloulou/scripts/backup.sh"
 LEGACY_SCRIPT="/root/bouloulou/backup.sh"
 
 current="$(crontab -l 2>/dev/null || true)"
-managed="$(printf '%s\n' "$current" | grep -F -e "$BACKUP_SCRIPT" -e "$LEGACY_SCRIPT" || true)"
+managed=""
+clean=""
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  read -r minute hour day month weekday command <<< "$line"
+  if [[ "$minute" == @* ]]; then
+    command="${line#"$minute"}"
+    command="${command# }"
+  fi
+  case "$command" in
+    "/bin/bash $BACKUP_SCRIPT"|"/bin/bash $BACKUP_SCRIPT "*|\
+    "/bin/bash $LEGACY_SCRIPT"|"/bin/bash $LEGACY_SCRIPT "*)
+      managed+="$line"$'\n' ;;
+    *) clean+="$line"$'\n' ;;
+  esac
+done <<< "$current"
+managed="${managed%$'\n'}"
+clean="${clean%$'\n'}"
 
 case "${1:-}" in
   show)
@@ -67,7 +84,6 @@ if [ -n "$schedule" ] && [ ! -f "$BACKUP_SCRIPT" ]; then
   exit 1
 fi
 
-clean="$(printf '%s\n' "$current" | grep -Fv -e "$BACKUP_SCRIPT" -e "$LEGACY_SCRIPT" || true)"
 {
   if [ -n "$clean" ]; then printf '%s\n' "$clean"; fi
   if [ -n "$schedule" ]; then

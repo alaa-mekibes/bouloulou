@@ -94,6 +94,14 @@ exit 1
         self.assertEqual(result.stdout.strip(),
                          "Current schedule: Daily at 07:00")
 
+    def test_set_preserves_unrelated_cron_entry_mentioning_backup_path(self):
+        unrelated = f"15 12 * * * echo {shell_path(self.project / 'scripts' / 'backup.sh')}"
+        self.cron.write_text(unrelated + "\n" + self.cron.read_text(),
+                             encoding="utf-8")
+        result = self.set_schedule("4")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(unrelated, self.cron_lines())
+
     def test_show_reports_weekly_monthly_and_disabled(self):
         backup_script = shell_path(self.project / "scripts" / "backup.sh")
         for spec, label in (

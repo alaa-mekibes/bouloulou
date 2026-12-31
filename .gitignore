@@ -12,6 +12,9 @@
 /backup.log
 /stats_history/
 /docs/superpowers/
+/docs/roadmaps/
 /.superpowers/
 __pycache__/
 *.pyc
+prepare-test-upload.sh
+design.jpg

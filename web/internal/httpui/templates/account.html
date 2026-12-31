@@ -1,0 +1,89 @@
+{{define "account-page"}}{{template "shell-start" .}}
+<div class="space-y-8">
+  <div class="space-y-1">
+    <h1 class="text-xl font-semibold tracking-tight">Account</h1>
+    <p class="text-sm text-muted">Dashboard preferences and administrator credentials.</p>
+  </div>
+  {{template "feedback" .}}
+  {{template "theme-panel" .}}
+  {{template "password-panel" .}}
+  <section id="session-panel" class="space-y-3" aria-labelledby="session-title">
+    <div class="space-y-1">
+      <h2 id="session-title" class="text-base font-semibold">Session</h2>
+      <p class="text-sm text-muted">Sign out of this browser. The theme preference is kept.</p>
+    </div>
+    <form method="post" action="/logout" class="flex flex-wrap items-center gap-2" hx-post="/logout" hx-target="body" hx-indicator="#logout-loading" hx-disabled-elt="find button">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <button type="submit" class="btn btn-danger">{{icon "log-out"}}<span>Log out</span></button>
+      <span id="logout-loading" class="htmx-indicator text-sm text-muted" role="status">{{icon "loader-circle"}}<span>Signing out…</span></span>
+    </form>
+  </section>
+</div>
+{{template "shell-end" .}}{{end}}
+
+{{define "theme-panel"}}
+<section id="theme-panel" class="space-y-3" aria-labelledby="theme-title">
+  <div class="space-y-1">
+    <h2 id="theme-title" class="text-base font-semibold">Theme</h2>
+    <p class="text-sm text-muted">Choose how the dashboard looks in this browser.</p>
+  </div>
+  {{if .ThemeSaved}}
+  <div class="alert alert-success" role="status">{{icon "circle-check"}}<p>Theme preference saved.</p></div>
+  {{end}}
+  <form method="post" action="/theme" class="space-y-3" hx-post="/theme" hx-target="#theme-panel" hx-swap="outerHTML" hx-indicator="#theme-loading" hx-disabled-elt="find button">
+    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+    <fieldset>
+      <legend class="sr-only">Theme preference</legend>
+      <div class="grid gap-2 sm:grid-cols-3">
+        <label class="choice-card">
+          <input type="radio" name="theme" value="dark" class="choice-input"{{if eq .Theme "dark"}} checked{{end}}>
+          <span class="flex items-center gap-2">{{icon "moon"}}<span>Dark</span></span>
+        </label>
+        <label class="choice-card">
+          <input type="radio" name="theme" value="light" class="choice-input"{{if eq .Theme "light"}} checked{{end}}>
+          <span class="flex items-center gap-2">{{icon "sun"}}<span>Light</span></span>
+        </label>
+        <label class="choice-card">
+          <input type="radio" name="theme" value="system" class="choice-input"{{if eq .Theme "system"}} checked{{end}}>
+          <span class="flex items-center gap-2">{{icon "monitor"}}<span>System</span></span>
+        </label>
+      </div>
+    </fieldset>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="submit" class="btn btn-primary"><span>Save theme</span></button>
+      <span id="theme-loading" class="htmx-indicator text-sm text-muted" role="status">{{icon "loader-circle"}}<span>Saving…</span></span>
+    </div>
+  </form>
+</section>
+{{end}}
+
+{{define "password-panel"}}
+<section id="password-panel" class="space-y-3" aria-labelledby="password-title">
+  <div class="space-y-1">
+    <h2 id="password-title" class="text-base font-semibold">Password</h2>
+    <p class="text-sm text-muted">Changing the password signs out every dashboard session, including this one.</p>
+  </div>
+  {{if .PasswordError}}
+  <div class="alert alert-error" role="alert">{{icon "triangle-alert"}}<p>{{.PasswordError}}</p></div>
+  {{end}}
+  <form method="post" action="/password" class="max-w-sm space-y-4" hx-post="/password" hx-target="#password-panel" hx-swap="outerHTML" hx-indicator="#password-loading" hx-disabled-elt="find button">
+    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+    <div class="space-y-1">
+      <label for="current_password" class="block text-sm font-medium">Current password</label>
+      <input id="current_password" name="current_password" type="password" class="input" autocomplete="current-password" required>
+    </div>
+    <div class="space-y-1">
+      <label for="new_password" class="block text-sm font-medium">New password</label>
+      <input id="new_password" name="new_password" type="password" class="input" autocomplete="new-password" required>
+    </div>
+    <div class="space-y-1">
+      <label for="confirm_password" class="block text-sm font-medium">Confirm new password</label>
+      <input id="confirm_password" name="confirm_password" type="password" class="input" autocomplete="new-password" required>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="submit" class="btn btn-primary">{{icon "key-round"}}<span>Change password</span></button>
+      <span id="password-loading" class="htmx-indicator text-sm text-muted" role="status">{{icon "loader-circle"}}<span>Changing password…</span></span>
+    </div>
+  </form>
+</section>
+{{end}}

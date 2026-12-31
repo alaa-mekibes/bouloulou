@@ -1,0 +1,33 @@
+name: Build optional dashboard artifacts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: web/go.mod
+          cache-dependency-path: web/go.sum
+      - name: Build paired Linux artifacts (no release publishing)
+        run: |
+          tag="$(tr -d '\r\n' < VERSION)"
+          python3 web/packaging/build.py --source . --output dashboard-artifacts --tag "$tag"
+          python3 web/packaging/verify.py verify "$tag" amd64 dashboard-artifacts/manifest.sha256 dashboard-artifacts
+          python3 web/packaging/verify.py verify "$tag" arm64 dashboard-artifacts/manifest.sha256 dashboard-artifacts
+          readelf -h dashboard-artifacts/dashboard-linux-amd64 | grep -q 'Machine:.*X86-64'
+          readelf -h dashboard-artifacts/dashboard-linux-arm64 | grep -q 'Machine:.*AArch64'
+          python3 -B -m unittest tests.test_dashboard_assets -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-pair-${{ github.sha }}
+          path: dashboard-artifacts/
+          retention-days: 7

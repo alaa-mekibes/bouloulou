@@ -1,0 +1,41 @@
+{{define "players-page"}}{{template "shell-start" .}}
+<section class="space-y-6">
+  <div class="space-y-1">
+    <h1 class="text-xl font-semibold tracking-tight">Players</h1>
+    <p class="text-sm text-muted">Online players and in-game moderation.</p>
+  </div>
+  {{if not .PlayersReady}}
+  <p class="empty-state" role="status">The server is not running or its status is unavailable. Start it from Server to manage players.</p>
+  {{else}}
+  {{if .PlayersError}}<p class="alert alert-error" role="alert">{{.PlayersError}}</p>
+  {{else}}
+  <section aria-labelledby="online-title" class="space-y-2">
+    <h2 id="online-title" class="text-sm font-semibold">Online: {{.PlayersCount}} / {{.PlayersMax}}</h2>
+    {{if .Players}}<ul>{{range .Players}}<li>{{.}}</li>{{end}}</ul>
+    {{else}}<p class="empty-state" role="status">No players are online.</p>{{end}}
+  </section>
+  {{end}}
+  <section aria-labelledby="stats-title" class="space-y-2">
+    <h2 id="stats-title" class="text-sm font-semibold">Player statistics</h2>
+    {{if .StatsError}}<p class="empty-state" role="status">{{.StatsError}}</p>
+    {{else if .Stats}}<ul class="space-y-3">{{range .Stats}}
+      <li class="rounded-md border border-border p-3"><h3 class="font-medium">{{.Name}}</h3>
+      {{if eq .Status "supported"}}<dl class="text-sm text-muted">{{range .Values}}<div><dt class="inline">{{.Label}}:</dt> <dd class="inline">{{.Value}}</dd></div>{{end}}</dl>
+      {{else}}<p class="text-sm text-muted">Statistics {{.Status}} for this player.</p>{{end}}</li>
+    {{end}}</ul>
+    {{else}}<p class="empty-state" role="status">No player statistics yet. Statistics appear after players join.</p>{{end}}
+  </section>
+  <form method="post" action="/players/kick" class="space-y-3">
+    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+    <label for="player-name" class="block text-sm font-medium">Player name</label>
+    <input id="player-name" name="name" class="input w-full" minlength="3" maxlength="16" pattern="[A-Za-z0-9_]{3,16}" required autocomplete="off">
+    <label class="block text-sm"><input type="checkbox" name="confirm" value="yes"> Confirm kick or ban</label>
+    <button class="btn" type="submit" formaction="/players/whitelist-add">Add to whitelist</button>
+    <button class="btn" type="submit" formaction="/players/whitelist-remove">Remove from whitelist</button>
+    <button class="btn" type="submit">Kick player</button>
+    <button class="btn" type="submit" formaction="/players/ban">Ban player</button>
+  </form>
+  {{end}}
+  {{if .PlayersOutput}}<p class="alert alert-success" role="status">{{.PlayersOutput}}</p>{{end}}
+</section>
+{{template "shell-end" .}}{{end}}

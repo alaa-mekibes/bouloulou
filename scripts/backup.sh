@@ -6,6 +6,8 @@ SERVER_DIR="/root/minecraft"
 BACKUP_DIR="/root/backups"
 KEEP=5
 LOCK="/tmp/mc_backup.lock"
+OPERATION_LOCK="/run/lock/bouloulou-operation.lock"
+OPERATION_HELPER="/root/bouloulou/bot/operation_lock.py"
 TG_ENV="/root/bouloulou/.telegram.env"
 COMPRESSION=5
 WARN_MINUTES=15
@@ -19,19 +21,30 @@ log() { echo "[$(date '+%F %T')] $*"; }
 
 command -v 7z > /dev/null || { echo "7z not found. Run: sudo apt install python3 p7zip-full"; exit 1; }
 umask 077
-
-# Read only the notification credentials; never execute environment file contents.
-credentials=$(python3 /root/bouloulou/bot/bot_config.py backup-credentials "$TG_ENV") || exit 1
-if [[ "$credentials" != *$'\n'* ]]; then
-    echo "Invalid Telegram backup credentials."
-    exit 1
+if [ -z "${BOULOULOU_OPERATION_FD:-}" ]; then
+    exec python3 "$OPERATION_HELPER" run backup "$0" "$@"
 fi
-BOT_TOKEN=${credentials%%$'\n'*}
-CHAT_ID=${credentials#*$'\n'}
-unset credentials
+python3 "$OPERATION_HELPER" verify "$BOULOULOU_OPERATION_FD" ||
+    { echo "Unsafe operation lock; backup aborted."; exit 1; }
+
+# CLI-only installations need no Telegram credentials. A present but invalid
+# credentials file remains an error instead of silently disabling notifications.
+BOT_TOKEN=""
+CHAT_ID=""
+if [ -f "$TG_ENV" ]; then
+    credentials=$(python3 /root/bouloulou/bot/bot_config.py backup-credentials "$TG_ENV") || exit 1
+    if [[ "$credentials" != *$'\n'* ]]; then
+        echo "Invalid Telegram backup credentials."
+        exit 1
+    fi
+    BOT_TOKEN=${credentials%%$'\n'*}
+    CHAT_ID=${credentials#*$'\n'}
+    unset credentials
+fi
 
 tg_message() {
     local response
+    [ -n "$BOT_TOKEN" ] || return 0
     response=$(curl -s --max-time 30 "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
         -d chat_id="$CHAT_ID" \
         -d parse_mode="HTML" \

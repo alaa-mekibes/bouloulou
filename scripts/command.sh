@@ -2,6 +2,8 @@
 
 # Define the container name
 CONTAINER_NAME="minecraft-server"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+RCON_SCRIPT="$SCRIPT_DIR/rcon.sh"
 
 # Check if the container is running
 if ! docker ps --format '{{.Names}}' | grep -q "^${CONTAINER_NAME}$"; then
@@ -32,8 +34,10 @@ while true; do
         continue
     fi
 
-    # Send command via rcon-cli inside the container
+    # Send command through the shared RCON helper
     echo "[+] Executing: $MC_CMD"
-    docker exec "$CONTAINER_NAME" rcon-cli "$MC_CMD"
+    if ! bash "$RCON_SCRIPT" "$MC_CMD"; then
+        echo "[-] RCON command failed."
+    fi
     echo "--------------------------------------------------"
 done

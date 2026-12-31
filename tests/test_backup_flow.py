@@ -115,6 +115,10 @@ class BackupLockTests(unittest.TestCase):
         env_file = tmp / ".telegram.env"
         env_file.write_text('BOT_TOKEN="123:dummy"\nCHAT_ID="-100111"\n', encoding="utf-8")
         shutil.copyfile(ROOT / "bot" / "bot_config.py", tmp / "bot_config.py")
+        (tmp / "operation_lock.py").write_text(
+            (ROOT / "bot" / "operation_lock.py").read_text(encoding="utf-8").replace(
+                "/run/lock/bouloulou-operation.lock", str(tmp / "operation.lock")),
+            encoding="utf-8")
         script = tmp / "backup.sh"
         source = (ROOT / "scripts" / "backup.sh").read_text(encoding="utf-8")
         for original, replacement in (
@@ -122,6 +126,8 @@ class BackupLockTests(unittest.TestCase):
             ("/root/backups", str(tmp / "backups")),
             ("/root/bouloulou/.telegram.env", str(env_file)),
             ("/root/bouloulou/bot/bot_config.py", str(tmp / "bot_config.py")),
+            ("/root/bouloulou/bot/operation_lock.py", str(tmp / "operation_lock.py")),
+            ("/run/lock/bouloulou-operation.lock", str(tmp / "operation.lock")),
             ("/tmp/mc_backup.lock", str(tmp / "backup.lock")),
         ):
             source = source.replace(original, replacement)
@@ -157,6 +163,10 @@ class BackupServerStateTests(unittest.TestCase):
         self.bin = self.root / "bin"
         self.bin.mkdir()
         shutil.copyfile(ROOT / "bot" / "bot_config.py", self.root / "bot_config.py")
+        (self.root / "operation_lock.py").write_text(
+            (ROOT / "bot" / "operation_lock.py").read_text(encoding="utf-8").replace(
+                "/run/lock/bouloulou-operation.lock", shell_path(self.root / "operation.lock")),
+            encoding="utf-8")
         if os.name == "nt":
             self.write_command("python3", "#!/bin/bash\nexec '" +
                                shell_path(sys.executable) + "' \"$@\"\n")
@@ -206,6 +216,9 @@ done
             ("/root/backups", shell_path(self.root / "backups")),
             ("/root/bouloulou/.telegram.env", shell_path(self.root / ".telegram.env")),
             ("/root/bouloulou/bot/bot_config.py", shell_path(self.root / "bot_config.py")),
+            ("/root/bouloulou/bot/operation_lock.py",
+             shell_path(self.root / "operation_lock.py")),
+            ("/run/lock/bouloulou-operation.lock", shell_path(self.root / "operation.lock")),
             ("/tmp/mc_backup.lock", shell_path(self.root / "backup.lock")),
         ):
             script = script.replace(original, replacement)
@@ -284,6 +297,13 @@ done
                 result = self.backup()
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(self.docker_calls(), [])
+
+    def test_missing_telegram_env_still_creates_local_archive(self):
+        (self.root / ".telegram.env").unlink()
+        result = self.backup()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(list((self.root / "backups").glob("minecraft_*/*.7z"))), 1)
+        self.assertEqual(self.docker_calls(), ["inspect", "stop", "start"])
 
     def test_missing_backup_tool_fails_before_server_stop(self):
         (self.bin / "7z").unlink(missing_ok=True)

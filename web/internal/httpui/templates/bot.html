@@ -1,0 +1,125 @@
+{{define "bot-page"}}{{template "shell-start" .}}
+<section class="space-y-6">
+  <div class="space-y-1">
+    <h1 class="text-xl font-semibold tracking-tight">Bot</h1>
+    <p class="text-sm text-muted">Telegram bot service, in-game backup permissions and fake-player rules.</p>
+  </div>
+  {{if .Bot.Notice}}<p class="alert alert-success" role="status">{{.Bot.Notice}}</p>{{end}}
+  {{if .Bot.StatusError}}<p class="alert alert-error" role="alert">{{.Bot.StatusError}}</p>
+  {{else if not .Bot.Installed}}
+  <section aria-labelledby="bot-absent-title" class="space-y-2 rounded-md border border-border p-4">
+    <h2 id="bot-absent-title" class="text-sm font-semibold">Telegram bot is not installed</h2>
+    <p class="text-sm">The dashboard does not install or remove the bot. Run <code>bll</code> on the server, open Bot management and choose Install &amp; Configure Telegram Bot Now.</p>
+    <p class="text-sm text-muted">Existing Minecraft server controls remain available without the bot.</p>
+  </section>
+  {{else}}
+  <section aria-labelledby="bot-status-title" class="space-y-3">
+    <h2 id="bot-status-title" class="text-sm font-semibold">Service status</h2>
+    <p class="text-sm">State: <strong>{{if .Bot.Running}}Running{{else}}Stopped{{end}}</strong></p>
+    <form method="post" action="/bot/restart" data-busy-form data-busy-message="Restarting the bot service.">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <p class="text-sm text-muted" data-busy-status role="status" aria-live="polite"></p>
+      <button type="submit" class="btn">Restart bot</button>
+    </form>
+  </section>
+
+  <section aria-labelledby="bot-settings-title" class="space-y-3">
+    <h2 id="bot-settings-title" class="text-sm font-semibold">Telegram settings</h2>
+    {{if .Bot.SettingsError}}<p class="alert alert-error" role="alert">{{.Bot.SettingsError}}</p>
+    {{else if .Bot.SettingsReady}}
+    <form method="post" action="/bot/settings" class="space-y-3">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <p class="text-sm">Bot token: <strong>{{if .Bot.TokenConfigured}}Configured (hidden){{else}}Not configured{{end}}</strong></p>
+      <div>
+        <label for="bot-token" class="block text-sm font-medium">Replace token (optional)</label>
+        <input id="bot-token" type="password" name="token" autocomplete="new-password" maxlength="256" class="input w-full" placeholder="Leave blank to keep the current token">
+      </div>
+      <label class="block text-sm"><input type="checkbox" name="confirm_token" value="yes"> Confirm replacing the existing bot token</label>
+      <div>
+        <label for="bot-chat" class="block text-sm font-medium">Chat ID</label>
+        <input id="bot-chat" name="chat_id" value="{{.Bot.ChatID}}" inputmode="numeric" maxlength="24" class="input w-full">
+      </div>
+      <div>
+        <label for="bot-group" class="block text-sm font-medium">Group chat ID (optional)</label>
+        <input id="bot-group" name="group_chat_id" value="{{.Bot.GroupChatID}}" inputmode="numeric" maxlength="24" class="input w-full" placeholder="Blank removes the optional group ID">
+      </div>
+      <div>
+        <label for="bot-language" class="block text-sm font-medium">Language</label>
+        <select id="bot-language" name="language" class="input w-full">
+          {{range .Bot.Languages}}<option value="{{.}}"{{if eq . $.Bot.Language}} selected{{end}}>{{.}}</option>{{end}}
+        </select>
+      </div>
+      <p class="text-sm text-muted">Saving validates the configuration, writes files atomically and then restarts the bot service.</p>
+      <button type="submit" class="btn">Save bot settings</button>
+    </form>
+    {{end}}
+  </section>
+
+  <section aria-labelledby="bot-permissions-title" class="space-y-3">
+    <h2 id="bot-permissions-title" class="text-sm font-semibold">In-game !backup permissions</h2>
+    {{if .Bot.PermissionsError}}<p class="alert alert-error" role="alert">{{.Bot.PermissionsError}}</p>
+    {{else if .Bot.PermissionsReady}}
+    <p class="text-sm">Current: {{if eq .Bot.PermissionMode "everyone"}}Everyone in-game{{else if eq .Bot.PermissionMode "players"}}Listed players only{{else}}Nobody in-game{{end}}</p>
+    {{if .Bot.PermissionNames}}<p class="text-sm">Allowed players: {{range $index, $name := .Bot.PermissionNames}}{{if $index}}, {{end}}{{$name}}{{end}}</p>{{end}}
+    <form method="post" action="/bot/permissions" class="space-y-3">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <div>
+        <label for="bot-permission-mode" class="block text-sm font-medium">Who may run !backup in-game?</label>
+        <select id="bot-permission-mode" name="mode" class="input w-full">
+          <option value="players"{{if eq .Bot.PermissionMode "players"}} selected{{end}}>Only listed players</option>
+          <option value="everyone"{{if eq .Bot.PermissionMode "everyone"}} selected{{end}}>Everyone in-game</option>
+          <option value="none"{{if eq .Bot.PermissionMode "none"}} selected{{end}}>Nobody in-game</option>
+        </select>
+      </div>
+      <div>
+        <label for="bot-permission-players" class="block text-sm font-medium">Minecraft usernames</label>
+        <input id="bot-permission-players" name="players" maxlength="4096" class="input w-full" value="{{range $index, $name := .Bot.PermissionNames}}{{if $index}}, {{end}}{{$name}}{{end}}" placeholder="Comma-separated, required for listed players">
+      </div>
+      <button type="submit" class="btn">Save permissions</button>
+    </form>
+    {{end}}
+  </section>
+
+  <section aria-labelledby="bot-rules-title" class="space-y-3">
+    <h2 id="bot-rules-title" class="text-sm font-semibold">Fake-player rules</h2>
+    {{if .Bot.RulesError}}<p class="alert alert-error" role="alert">{{.Bot.RulesError}}</p>
+    {{else if .Bot.RulesReady}}
+    <p class="text-sm text-muted">A name is treated as a fake player when any rule matches. Matching is case-insensitive.</p>
+    {{range $group := .Bot.RuleGroups}}
+    <div class="space-y-2 rounded-md border border-border p-3">
+      <h3 class="text-sm font-semibold">{{$group.Label}}</h3>
+      {{if $group.Entries}}<ul class="space-y-1">{{range $group.Entries}}
+        <li class="flex flex-wrap items-center justify-between gap-2">
+          <code class="break-all">{{.}}</code>
+          <form method="post" action="/bot/fake-players/remove">
+            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+            <input type="hidden" name="kind" value="{{$group.Kind}}">
+            <input type="hidden" name="value" value="{{.}}">
+            <button type="submit" class="btn btn-danger">Remove</button>
+          </form>
+        </li>
+      {{end}}</ul>{{else}}<p class="text-sm text-muted">No rules.</p>{{end}}
+    </div>
+    {{end}}
+    <form method="post" action="/bot/fake-players/add" class="space-y-3">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <div>
+        <label for="fake-rule-kind" class="block text-sm font-medium">Rule kind</label>
+        <select id="fake-rule-kind" name="kind" class="input w-full">
+          <option value="names">Exact name</option>
+          <option value="prefixes">Prefix</option>
+          <option value="suffixes">Suffix</option>
+          <option value="patterns">Regular expression</option>
+        </select>
+      </div>
+      <div>
+        <label for="fake-rule-value" class="block text-sm font-medium">Rule value</label>
+        <input id="fake-rule-value" name="value" maxlength="256" required class="input w-full">
+      </div>
+      <button type="submit" class="btn">Add rule</button>
+    </form>
+    {{end}}
+  </section>
+  {{end}}
+</section>
+{{template "shell-end" .}}{{end}}

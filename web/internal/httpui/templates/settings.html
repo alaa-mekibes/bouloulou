@@ -1,0 +1,79 @@
+{{define "settings-page"}}{{template "shell-start" .}}
+<section class="space-y-6">
+  <div class="space-y-1">
+    <h1 class="text-xl font-semibold tracking-tight">Settings</h1>
+    <p class="text-sm text-muted">Edit a small selection of existing Minecraft settings and check release status.</p>
+  </div>
+  {{if .Settings.Notice}}<p class="alert alert-success" role="status">{{.Settings.Notice}}</p>{{end}}
+  <section aria-labelledby="mc-settings-title" class="space-y-3">
+    <h2 id="mc-settings-title" class="text-sm font-semibold">Minecraft settings</h2>
+    {{if .Settings.Error}}<p class="alert alert-error" role="alert">{{.Settings.Error}}</p>
+    {{else if .Settings.Available}}
+    {{if .Settings.PreviewReady}}
+    <div class="rounded-md border border-border p-3 space-y-2" role="status">
+      {{if .Settings.RestartRequired}}
+      <p class="font-medium">Preview changes</p>
+      <ul>{{range .Settings.Preview}}<li><code>{{.Key}}</code>: {{.Old}} → {{.New}}</li>{{end}}</ul>
+      <p class="text-sm text-muted">Applying these changes requires a Minecraft server restart.</p>
+      {{else}}<p class="text-sm">No changes to apply.</p>{{end}}
+    </div>
+    {{end}}
+    <form method="post" action="/settings/validate" class="space-y-3">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <input type="hidden" name="version" value="{{.Settings.Version}}">
+      <div><label for="motd" class="block text-sm font-medium">MOTD</label><input id="motd" name="motd" class="input w-full" maxlength="200" required value="{{.Settings.Values.Motd}}"></div>
+      <div><label for="max-players" class="block text-sm font-medium">Maximum players</label><input id="max-players" name="max-players" type="number" min="1" max="1000" required value="{{.Settings.Values.MaxPlayers}}"></div>
+      <div><label for="difficulty" class="block text-sm font-medium">Difficulty</label>
+        <select id="difficulty" name="difficulty" class="input w-full">
+          <option value="peaceful"{{if eq .Settings.Values.Difficulty "peaceful"}} selected{{end}}>Peaceful</option>
+          <option value="easy"{{if eq .Settings.Values.Difficulty "easy"}} selected{{end}}>Easy</option>
+          <option value="normal"{{if eq .Settings.Values.Difficulty "normal"}} selected{{end}}>Normal</option>
+          <option value="hard"{{if eq .Settings.Values.Difficulty "hard"}} selected{{end}}>Hard</option>
+        </select></div>
+      <div><label for="gamemode" class="block text-sm font-medium">Game mode</label>
+        <select id="gamemode" name="gamemode" class="input w-full">
+          <option value="survival"{{if eq .Settings.Values.Gamemode "survival"}} selected{{end}}>Survival</option>
+          <option value="creative"{{if eq .Settings.Values.Gamemode "creative"}} selected{{end}}>Creative</option>
+          <option value="adventure"{{if eq .Settings.Values.Gamemode "adventure"}} selected{{end}}>Adventure</option>
+          <option value="spectator"{{if eq .Settings.Values.Gamemode "spectator"}} selected{{end}}>Spectator</option>
+        </select></div>
+      <div><label for="spawn-protection" class="block text-sm font-medium">Spawn protection</label><input id="spawn-protection" name="spawn-protection" type="number" min="0" max="100" required value="{{.Settings.Values.SpawnProtection}}"></div>
+      <div><label for="view-distance" class="block text-sm font-medium">View distance</label><input id="view-distance" name="view-distance" type="number" min="3" max="32" required value="{{.Settings.Values.ViewDistance}}"></div>
+      <div><label for="simulation-distance" class="block text-sm font-medium">Simulation distance</label><input id="simulation-distance" name="simulation-distance" type="number" min="3" max="32" required value="{{.Settings.Values.SimulationDistance}}"></div>
+      <div><label><input type="checkbox" name="pvp" value="true"{{if .Settings.Values.Pvp}} checked{{end}}> PvP</label></div>
+      <div><label><input type="checkbox" name="allow-nether" value="true"{{if .Settings.Values.AllowNether}} checked{{end}}> Allow Nether</label></div>
+      <div><label><input type="checkbox" name="enable-command-block" value="true"{{if .Settings.Values.EnableCommandBlock}} checked{{end}}> Enable command blocks</label></div>
+      <div><label><input type="checkbox" name="force-gamemode" value="true"{{if .Settings.Values.ForceGamemode}} checked{{end}}> Force game mode</label></div>
+      <button type="submit" class="btn">Preview changes</button>
+    </form>
+    {{if .Settings.PreviewReady}}{{if .Settings.RestartRequired}}
+    <form method="post" action="/settings/apply" class="space-y-2">
+      <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+      <input type="hidden" name="version" value="{{.Settings.Version}}">
+      <input type="hidden" name="motd" value="{{.Settings.Values.Motd}}">
+      <input type="hidden" name="max-players" value="{{.Settings.Values.MaxPlayers}}">
+      <input type="hidden" name="difficulty" value="{{.Settings.Values.Difficulty}}">
+      <input type="hidden" name="gamemode" value="{{.Settings.Values.Gamemode}}">
+      <input type="hidden" name="spawn-protection" value="{{.Settings.Values.SpawnProtection}}">
+      <input type="hidden" name="view-distance" value="{{.Settings.Values.ViewDistance}}">
+      <input type="hidden" name="simulation-distance" value="{{.Settings.Values.SimulationDistance}}">
+      {{if .Settings.Values.Pvp}}<input type="hidden" name="pvp" value="true">{{end}}
+      {{if .Settings.Values.AllowNether}}<input type="hidden" name="allow-nether" value="true">{{end}}
+      {{if .Settings.Values.EnableCommandBlock}}<input type="hidden" name="enable-command-block" value="true">{{end}}
+      {{if .Settings.Values.ForceGamemode}}<input type="hidden" name="force-gamemode" value="true">{{end}}
+      <button type="submit" class="btn">Apply settings</button>
+    </form>
+    {{end}}{{end}}
+    {{end}}
+  </section>
+  <section aria-labelledby="release-title" class="space-y-2">
+    <h2 id="release-title" class="text-sm font-semibold">Bouloulou release</h2>
+    <p class="text-sm">Installed version: <strong>{{.Settings.Installed}}</strong></p>
+    {{if .Settings.ReleaseError}}<p class="text-sm text-muted">{{.Settings.ReleaseError}}</p>
+    {{else if eq .Settings.UpdateStatus "available"}}<p class="text-sm">Newer release available: <strong>{{.Settings.Latest}}</strong>. Update from <code>bll</code> menu 7.</p>
+    {{else if eq .Settings.UpdateStatus "current"}}<p class="text-sm">No newer release is available. Updates are performed only from <code>bll</code>.</p>
+    {{else}}<p class="text-sm text-muted">Update availability is unknown. Check again later or update from <code>bll</code> menu 7.</p>{{end}}
+    <p class="text-sm text-muted">The dashboard never updates Bouloulou itself. Use <code>bll</code> to update.</p>
+  </section>
+</section>
+{{template "shell-end" .}}{{end}}

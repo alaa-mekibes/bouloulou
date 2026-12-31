@@ -40,15 +40,26 @@ case "$1" in
   compose) exit 0 ;;
 esac
 """)
+        if os.name == "nt":
+            self.command("flock", "#!/bin/sh\nexit 0\n")
         self.archive = self.backups / "minecraft_2026-12-29_09-00"
         self.archive.mkdir()
         (self.archive / "minecraft.7z").write_bytes(b"archive")
         self.script = self.root / "restore_backup.sh"
+        (self.root / "operation_lock.py").write_text(
+            (ROOT / "bot" / "operation_lock.py").read_text(encoding="utf-8").replace(
+                "/run/lock/bouloulou-operation.lock",
+                shell_path(self.root / "operation.lock")),
+            encoding="utf-8")
         if (ROOT / "scripts" / "restore_backup.sh").exists():
             source = (ROOT / "scripts" / "restore_backup.sh").read_text(encoding="utf-8")
             for original, replacement in (
                 ("/root/minecraft", shell_path(self.server)),
                 ("/root/backups", shell_path(self.backups)),
+                ("/run/lock/bouloulou-operation.lock",
+                 shell_path(self.root / "operation.lock")),
+                ("/root/bouloulou/bot/operation_lock.py",
+                 shell_path(self.root / "operation_lock.py")),
             ):
                 source = source.replace(original, replacement)
             self.script.write_text(source, encoding="utf-8")
@@ -80,6 +91,24 @@ esac
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("cancelled", result.stdout.lower())
         self.original_world()
+
+    def test_validation_mode_checks_archive_without_stopping_or_replacing_world(self):
+        self.command("docker", "#!/bin/bash\nexit 91\n")
+        result = run(
+            ["bash", shell_path(self.script), "--validate", shell_path(self.archive)],
+            self.root, input=b"", text=False, env=self.env, timeout=20,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"validated", result.stdout.lower())
+        self.original_world()
+
+    def test_confirmed_mode_executes_without_interactive_input(self):
+        result = run(
+            ["bash", shell_path(self.script), "--confirmed", shell_path(self.archive)],
+            self.root, input=b"", text=False, env=self.env, timeout=20,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertTrue((self.server / "docker-compose.yml").is_file())
 
     def test_unsupported_archive_formats_are_rejected_without_deletion(self):
         for filename in ("minecraft.7z.gpg", "minecraft.7z.001",
