@@ -37,7 +37,7 @@ sudo apt install python3 p7zip-full
 Review the [installer](scripts/install.sh) before running it as root. On the server:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.6.3/install.sh | sudo bash
+curl -fsSLo bouloulou-install.sh https://raw.githubusercontent.com/alaa-mekibes/bouloulou/v1.6.3/scripts/install.sh && sudo bash bouloulou-install.sh
 sudo bll
 ```
 
