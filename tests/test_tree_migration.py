@@ -80,6 +80,12 @@ esac
                 .replace("/root/bouloulou", shell_path(self.repo))
                 .replace("/usr/local/bin/bll", shell_path(self.bll))
                 .replace("/etc/systemd/system/bouloulou.service", shell_path(self.service))
+                .replace("/etc/systemd/system/bouloulou-dashboard.service",
+                         shell_path(self.root / "bouloulou-dashboard.service"))
+                .replace("/etc/systemd/system/bouloulou-dashboard-broker.service",
+                         shell_path(self.root / "bouloulou-dashboard-broker.service"))
+                .replace("/opt/bouloulou-dashboard/current",
+                         shell_path(self.root / "dashboard-current"))
                 .replace('if [ "$EUID" -ne 0 ]; then', 'if false; then'))
 
     def write_executable(self, name, text):

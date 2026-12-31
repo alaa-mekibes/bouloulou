@@ -41,6 +41,12 @@ class UpdateFlowTests(unittest.TestCase):
         source = source.replace('/usr/local/bin/bll', shell_path(self.root / "bll"))
         source = source.replace('/etc/systemd/system/bouloulou.service',
                                 shell_path(self.root / "bouloulou.service"))
+        source = source.replace('/etc/systemd/system/bouloulou-dashboard.service',
+                                shell_path(self.root / "bouloulou-dashboard.service"))
+        source = source.replace('/etc/systemd/system/bouloulou-dashboard-broker.service',
+                                shell_path(self.root / "bouloulou-dashboard-broker.service"))
+        source = source.replace('/opt/bouloulou-dashboard/current',
+                                shell_path(self.root / "dashboard-current"))
         source = source.replace('if [ "$EUID" -ne 0 ]; then', 'if false; then')
         self.updater = source
         self.env = os.environ.copy()

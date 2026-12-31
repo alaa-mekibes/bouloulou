@@ -19,11 +19,11 @@
 {{define "nav-links"}}
 <a href="/" class="nav-link{{if eq .Page "server"}} nav-link-active{{end}}"{{if eq .Page "server"}} aria-current="page"{{end}}>{{icon "server"}}<span>Server</span></a>
 <a href="/logs" class="nav-link{{if eq .Page "logs"}} nav-link-active{{end}}"{{if eq .Page "logs"}} aria-current="page"{{end}}>{{icon "scroll-text"}}<span>Logs</span></a>
-<a href="/console" class="nav-link{{if eq .Page "console"}} nav-link-active{{end}}"{{if eq .Page "console"}} aria-current="page"{{end}}><span>Console</span></a>
-<a href="/players" class="nav-link{{if eq .Page "players"}} nav-link-active{{end}}"{{if eq .Page "players"}} aria-current="page"{{end}}><span>Players</span></a>
-<a href="/backups" class="nav-link{{if eq .Page "backups"}} nav-link-active{{end}}"{{if eq .Page "backups"}} aria-current="page"{{end}}><span>Backups</span></a>
-<a href="/settings" class="nav-link{{if eq .Page "settings"}} nav-link-active{{end}}"{{if eq .Page "settings"}} aria-current="page"{{end}}><span>Settings</span></a>
-<a href="/bot" class="nav-link{{if eq .Page "bot"}} nav-link-active{{end}}"{{if eq .Page "bot"}} aria-current="page"{{end}}><span>Bot</span></a>
+<a href="/console" class="nav-link{{if eq .Page "console"}} nav-link-active{{end}}"{{if eq .Page "console"}} aria-current="page"{{end}}>{{icon "terminal"}}<span>Console</span></a>
+<a href="/players" class="nav-link{{if eq .Page "players"}} nav-link-active{{end}}"{{if eq .Page "players"}} aria-current="page"{{end}}>{{icon "users"}}<span>Players</span></a>
+<a href="/backups" class="nav-link{{if eq .Page "backups"}} nav-link-active{{end}}"{{if eq .Page "backups"}} aria-current="page"{{end}}>{{icon "archive"}}<span>Backups</span></a>
+<a href="/settings" class="nav-link{{if eq .Page "settings"}} nav-link-active{{end}}"{{if eq .Page "settings"}} aria-current="page"{{end}}>{{icon "settings"}}<span>Settings</span></a>
+<a href="/bot" class="nav-link{{if eq .Page "bot"}} nav-link-active{{end}}"{{if eq .Page "bot"}} aria-current="page"{{end}}>{{icon "bot"}}<span>Bot</span></a>
 <a href="/account" class="nav-link{{if eq .Page "account"}} nav-link-active{{end}}"{{if eq .Page "account"}} aria-current="page"{{end}}>{{icon "user"}}<span>Account</span></a>
 {{end}}
 
@@ -47,7 +47,7 @@
     </div>
   </header>
   <div class="min-w-0">
-    <main id="main-content" class="mx-auto w-full max-w-3xl px-4 py-6 md:px-8" tabindex="-1">{{end}}
+     <main id="main-content" class="w-full min-w-0 px-4 py-5 sm:px-6 md:px-8 md:py-7" tabindex="-1">{{end}}
 
 {{define "shell-end"}}</main>
   </div>
@@ -65,12 +65,17 @@
 {{end}}{{end}}
 
 {{define "log-lines"}}{{if eq .State "ok"}}
-<pre class="log-viewer" tabindex="0" aria-label="{{.Label}}">{{range .Lines}}{{.}}
-{{end}}</pre>
+<div class="log-shell" data-log-shell>
+  <div class="log-toolbar">
+    <span class="log-toolbar-title">{{icon "scroll-text"}}<span>{{.Label}}</span></span>
+    <button type="button" class="btn btn-sm" data-copy-log>{{icon "copy"}}<span>Copy logs</span></button>
+  </div>
+  <div class="log-viewer" tabindex="0" aria-label="{{.Label}}" data-log-output>{{range .Lines}}{{logLine .}}{{end}}</div>
+</div>
 {{else if eq .State "empty"}}
-<p class="empty-state" role="status">No recent log output.</p>
+<p class="empty-state" role="status">{{icon "scroll-text"}}<span>No recent log output. New lines will appear when the server writes them.</span></p>
 {{else if eq .State "pending"}}
-<p class="text-sm text-muted" role="status">Logs will refresh after the server operation finishes.</p>
+<p class="empty-state" role="status">{{icon "loader-circle"}}<span>Logs will refresh after the server operation finishes.</span></p>
 {{else}}
 <div class="alert alert-error" role="alert">
   {{icon "triangle-alert"}}
@@ -80,3 +85,16 @@
   </div>
 </div>
 {{end}}{{end}}
+
+{{define "confirm-dialog"}}
+<dialog id="{{.ID}}" class="dialog" aria-labelledby="{{.ID}}-title" aria-describedby="{{.ID}}-desc">
+  <div class="dialog-head">
+    <span class="metric-icon">{{if .Destructive}}{{icon "triangle-alert"}}{{else}}{{icon "circle-alert"}}{{end}}</span>
+    <div class="space-y-1"><h2 id="{{.ID}}-title" class="text-base font-semibold">{{.Title}}</h2><p id="{{.ID}}-desc" class="text-sm text-muted">{{.Description}}</p><p class="break-all font-mono text-xs" data-confirm-subject hidden></p></div>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="btn" data-dialog-close>Cancel</button>
+    <button type="button" class="btn {{if .Destructive}}btn-danger{{else}}btn-primary{{end}}" data-dialog-confirm>{{.Confirm}}</button>
+  </div>
+</dialog>
+{{end}}

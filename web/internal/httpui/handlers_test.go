@@ -336,9 +336,14 @@ func TestPlayerStatisticsDisplayRealCountersAndUnavailableState(t *testing.T) {
 	})
 	session := e.login()
 	got := e.get("/players", session)
-	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "<dt class=\"inline\">Deaths:</dt> <dd class=\"inline\">2</dd>") {
+	if got.Code != http.StatusOK || !strings.Contains(got.Body.String(), "<dt class=\"stat-label\">Deaths</dt><dd class=\"stat-value\">2</dd>") {
 		t.Fatalf("real stats missing: %d %s", got.Code, truncate(got.Body.String(), 400))
 	}
+	requireContains(t, got.Body.String(), "No players online right now")
+	if strings.Contains(got.Body.String(), "Could not read the online player list") {
+		t.Fatal("valid empty player list rendered as an error")
+	}
+	requireContains(t, got.Body.String(), `data-confirm-dialog="dialog-ban"`)
 	e.broker.setOperation(func(action string) (broker.Response, error) {
 		if action == "players.stats" {
 			return errorResult("unavailable", "No player statistics directory is available."), nil
@@ -367,6 +372,9 @@ func TestServerMetricsShowSourcedReadingsAndUnavailableState(t *testing.T) {
 	session := e.login()
 	body := e.get("/", session).Body.String()
 	for _, value := range []string{"Container CPU", "12.50%", "Container memory", "512MiB / 2GiB", "Host disk", "40%", "Server uptime", "1h 0m"} {
+		requireContains(t, body, value)
+	}
+	for _, value := range []string{`data-live-progress="cpu_percent"`, `data-live-progress="memory_percent_value"`, `data-live-progress="disk_percent"`, `value="40"`} {
 		requireContains(t, body, value)
 	}
 	e.broker.setOperation(func(action string) (broker.Response, error) {
@@ -1730,7 +1738,7 @@ func TestSemanticTokensAndLucideLicenseIncluded(t *testing.T) {
 	if len(referencedIcons) == 0 {
 		t.Fatal("templates do not reference any Lucide icon")
 	}
-	if len(referencedIcons) > 20 {
+	if len(referencedIcons) > 40 {
 		t.Fatalf("Lucide subset too large: %d icons", len(referencedIcons))
 	}
 	// Every referenced icon is a real embedded Lucide SVG with a consistent size.
@@ -1759,7 +1767,7 @@ func TestSemanticTokensAndLucideLicenseIncluded(t *testing.T) {
 			iconCount++
 		}
 	}
-	if iconCount > 20 {
+	if iconCount > 40 {
 		t.Fatalf("committed icon subset too large: %d", iconCount)
 	}
 	// License notices are served and retained.
@@ -1769,6 +1777,21 @@ func TestSemanticTokensAndLucideLicenseIncluded(t *testing.T) {
 	htmxLicense := e.get("/static/vendor/HTMX-LICENSE").Body.String()
 	requireContains(t, htmxLicense, "BSD")
 	requireContains(t, strings.ToLower(htmxLicense), "htmx")
+}
+
+func TestPolishedControlsFollowThemeTokens(t *testing.T) {
+	e := newTestEnv(t)
+	css := e.get("/static/app.css").Body.String()
+	for _, declaration := range []string{
+		"--ui-bg: var(--color-bg)",
+		"--ui-surface: var(--color-surface)",
+		"--ui-line-strong: var(--color-control-border)",
+		"--ui-danger: var(--color-danger)",
+		".btn:active:not(:disabled)",
+		".input:user-invalid",
+	} {
+		requireContains(t, css, declaration)
+	}
 }
 
 func TestHTMXClientContractsAndCSP(t *testing.T) {

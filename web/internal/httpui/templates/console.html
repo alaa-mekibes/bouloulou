@@ -1,26 +1,28 @@
 {{define "console-page"}}{{template "shell-start" .}}
 <section class="space-y-6">
-  <div class="space-y-1">
-    <h1 class="text-xl font-semibold tracking-tight">Game console</h1>
-    <p class="text-sm text-muted">Send one Minecraft command at a time. This does not run host commands.</p>
-  </div>
-  {{if .ConsoleReady}}
-  <form method="post" action="/console" class="space-y-3">
-    <input type="hidden" name="csrf_token" value="{{.CSRF}}">
-    <label for="command" class="block text-sm font-medium">Minecraft command</label>
-    <input id="command" name="command" class="input w-full" maxlength="512" autocomplete="off" required aria-describedby="console-hint">
-    <p id="console-hint" class="text-sm text-muted">One line, up to 512 bytes. The response appears below.</p>
-    <button type="submit" class="btn btn-primary">Run command</button>
-  </form>
-  {{else}}
-  <p class="empty-state" role="status">The server is not running or its status is unavailable. Start it from Server, then return here.</p>
-  {{end}}
-  {{if .ConsoleError}}<div class="alert alert-error" role="alert"><p>{{.ConsoleError}}</p></div>{{end}}
-  {{if .ConsoleRan}}
-  <section class="space-y-2" aria-labelledby="console-result-title">
-    <h2 id="console-result-title" class="text-sm font-semibold">Command response</h2>
-    {{if .ConsoleOutput}}<pre class="log-viewer" tabindex="0">{{.ConsoleOutput}}</pre>{{else}}<p class="empty-state" role="status">The command returned no text.</p>{{end}}
-  </section>
-  {{end}}
+   <div class="page-header">
+     <div class="space-y-1"><h1 class="page-title">Game console</h1>
+     <p class="text-sm text-muted">Send one Minecraft command at a time. This does not run host commands.</p>
+     </div><span class="status-badge status-{{if .ConsoleReady}}running{{else}}stopped{{end}}">{{if .ConsoleReady}}Connected to Minecraft{{else}}Server unavailable{{end}}</span>
+   </div>
+   <section class="terminal" aria-label="Minecraft command console">
+     <div class="terminal-bar">{{icon "terminal"}}<span>RCON output</span></div>
+     <div class="terminal-body" tabindex="0" role="log" aria-live="polite">
+       {{if .ConsoleRan}}<p class="terminal-command"><span aria-hidden="true">&gt;</span> Command submitted</p>{{if .ConsoleOutput}}<pre class="terminal-output">{{.ConsoleOutput}}</pre>{{else}}<p class="text-muted">The command returned no text.</p>{{end}}
+       {{else}}<p class="text-muted">Command responses will appear here after submission.</p>{{end}}
+       {{if .ConsoleError}}<p class="text-danger" role="alert">{{.ConsoleError}}</p>{{end}}
+     </div>
+   {{if .ConsoleReady}}
+   <form method="post" action="/console" class="terminal-prompt flex-wrap" data-busy-form data-busy-message="Sending command to Minecraft.">
+     <input type="hidden" name="csrf_token" value="{{.CSRF}}">
+     <label for="command" class="sr-only">Minecraft command</label><span aria-hidden="true" class="text-muted">&gt;</span>
+     <input id="command" name="command" class="input min-w-0 flex-1" maxlength="512" autocomplete="off" required aria-describedby="console-hint" placeholder="Minecraft command">
+     <button type="submit" class="btn btn-primary">Send</button>
+     <p id="console-hint" class="w-full text-xs text-muted">Press Enter to send one command, up to 512 bytes. <span data-busy-status role="status" aria-live="polite"></span></p>
+   </form>
+   {{else}}
+   <p class="empty-state" role="status">The server is not running or its status is unavailable. Start it from Server, then return here.</p>
+   {{end}}
+   </section>
 </section>
 {{template "shell-end" .}}{{end}}

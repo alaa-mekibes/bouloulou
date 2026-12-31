@@ -1,13 +1,13 @@
 {{define "backups-page"}}{{template "shell-start" .}}
 <section class="space-y-6">
-  <div class="space-y-1">
-    <h1 class="text-xl font-semibold tracking-tight">Backups</h1>
-    <p class="text-sm text-muted">Local archives and automatic backup schedule.</p>
-  </div>
+   <div class="page-header"><div class="space-y-1">
+     <h1 class="page-title">Backups</h1>
+     <p class="text-sm text-muted">Local archives and automatic backup schedule.</p>
+   </div></div>
   {{if .BackupNotice}}<p class="alert alert-success" role="status">{{.BackupNotice}}</p>{{end}}
   {{if .BackupWarning}}<p class="alert alert-warning" role="alert">{{.BackupWarning}}</p>{{end}}
   {{if .RestoreConfirm}}
-  <section aria-labelledby="restore-confirm-title" class="space-y-3 rounded-md border border-border p-3">
+   <section aria-labelledby="restore-confirm-title" class="panel space-y-3">
     <h2 id="restore-confirm-title" class="text-sm font-semibold">Confirm restore</h2>
     <div class="alert alert-warning" role="alert">
       <p>Restoring <strong>{{.RestoreConfirm.ID}}</strong> stops Minecraft, replaces the current world with this archive, and restarts the server if it was running. This cannot be undone.</p>
@@ -17,30 +17,30 @@
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
       <input type="hidden" name="id" value="{{.RestoreConfirm.ID}}">
       <input type="hidden" name="token" value="{{.RestoreConfirm.Token}}">
-      <label class="block text-sm"><input type="checkbox" name="confirm" value="yes"> Confirm replacing the current world with this backup</label>
       <p class="text-sm text-muted" data-busy-status role="status" aria-live="polite"></p>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="submit" class="btn btn-danger">Restore backup</button>
+         <button type="submit" class="btn btn-danger" data-confirm-dialog="dialog-restore">Restore backup</button>
         <a href="/backups" class="btn">Cancel</a>
       </div>
     </form>
-  </section>
-  {{end}}
-  <section aria-labelledby="create-title" class="space-y-2">
+   </section>
+   {{template "confirm-dialog" (confirmView "dialog-restore" "Replace the current world?" "Minecraft will stop and the selected backup will replace the current world. This cannot be undone." "Restore backup" true)}}
+   {{end}}
+   <section aria-labelledby="create-title" class="panel space-y-3">
     <h2 id="create-title" class="text-sm font-semibold">Create local backup</h2>
     <p class="text-sm text-muted">A running Minecraft server pauses while its world is copied, then restarts. Large worlds can take several minutes.</p>
     <form method="post" action="/backups/create" class="space-y-3" data-busy-form data-busy-message="Creating the backup. Keep this page open until it finishes.">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
-      <label class="block text-sm"><input type="checkbox" name="confirm" value="yes"> Confirm Minecraft will pause during the backup</label>
       <p class="text-sm text-muted" data-busy-status role="status" aria-live="polite"></p>
-      <button type="submit" class="btn">Create backup now</button>
+       <button type="submit" class="btn" data-confirm-dialog="dialog-create">Create backup now</button>
     </form>
-  </section>
+   </section>
+   {{template "confirm-dialog" (confirmView "dialog-create" "Create a backup now?" "Minecraft may pause while the world is copied. Large worlds can take several minutes." "Create backup" false)}}
   <section aria-labelledby="archives-title" class="space-y-2">
     <h2 id="archives-title" class="text-sm font-semibold">Supported archives</h2>
     {{if .BackupError}}<p class="alert alert-error" role="alert">{{.BackupError}}</p>
     {{else if .Backups}}<ul class="space-y-3">{{range .Backups}}
-      <li class="space-y-2 rounded-md border border-border p-3">
+       <li class="space-y-2 panel">
         <div><span class="font-medium">{{.ID}}</span> <span class="text-sm text-muted">{{.Size}}</span></div>
         <form method="post" action="/backups/restore/validate" data-busy-form data-busy-message="Validating the archive. The world is not changed.">
           <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
@@ -51,15 +51,15 @@
         <form method="post" action="/backups/delete" class="space-y-2" data-busy-form data-busy-message="Deleting the backup.">
           <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
           <input type="hidden" name="id" value="{{.ID}}">
-          <label class="block text-sm"><input type="checkbox" name="confirm" value="yes"> Confirm permanent deletion</label>
           <p class="text-sm text-muted" data-busy-status role="status" aria-live="polite"></p>
-          <button type="submit" class="btn btn-danger">Delete backup</button>
+           <button type="submit" class="btn btn-danger" data-confirm-dialog="dialog-delete">Delete backup</button>
         </form>
       </li>
-    {{end}}</ul>
+     {{end}}</ul>
+     {{template "confirm-dialog" (confirmView "dialog-delete" "Delete this backup?" "The selected archive will be permanently removed. This cannot be undone." "Delete backup" true)}}
     {{else}}<p class="empty-state" role="status">No supported local backups yet. Create one above.</p>{{end}}
   </section>
-  <section aria-labelledby="schedule-title" class="space-y-2">
+   <section aria-labelledby="schedule-title" class="panel space-y-3">
     <h2 id="schedule-title" class="text-sm font-semibold">Automatic schedule</h2>
     {{if .ScheduleError}}<p class="alert alert-error" role="alert">{{.ScheduleError}}</p>
     {{else}}

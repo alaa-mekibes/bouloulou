@@ -3,9 +3,9 @@
 {{define "server-panel"}}
 <section id="server-panel" class="space-y-6" data-state="{{.Server.State}}">
   {{template "feedback" .}}
-  <div class="flex flex-wrap items-start justify-between gap-4">
+   <div class="page-header">
     <div class="space-y-2">
-      <h1 class="text-xl font-semibold tracking-tight">Server</h1>
+       <h1 class="page-title">Server</h1>
       <div class="flex flex-wrap items-center gap-2">
         <span class="status-badge status-{{.Server.State}}">
           {{if eq .Server.State "running"}}{{icon "circle-check"}}{{else if eq .Server.State "busy"}}{{icon "loader-circle"}}{{else}}{{icon "triangle-alert"}}{{end}}
@@ -46,23 +46,22 @@
     <span id="action-loading" class="htmx-indicator text-sm text-muted" role="status">{{icon "loader-circle"}}<span>Working…</span></span>
   </div>
 
-  <section class="space-y-2" aria-labelledby="metrics-title">
-    <h2 id="metrics-title" class="text-sm font-semibold">Resource readings</h2>
-    {{if .Metrics.Ready}}
-    <dl class="space-y-1 text-sm">
-      <div><dt class="inline text-muted">Container CPU:</dt> <dd class="inline" data-live-metric="cpu">{{.Metrics.CPU}}</dd></div>
-      <div><dt class="inline text-muted">Container memory:</dt> <dd class="inline" data-live-metric="memory">{{.Metrics.Memory}}</dd> (<span data-live-metric="memory_percent">{{.Metrics.MemoryPercent}}</span>)</div>
-      <div><dt class="inline text-muted">Host disk:</dt> <dd class="inline" data-live-metric="host_disk">{{.Metrics.HostDisk}}</dd></div>
-      <div><dt class="inline text-muted">Server uptime:</dt> <dd class="inline" data-live-metric="uptime">{{.Metrics.Uptime}}</dd></div>
-    </dl>
-    <p data-monitor-state role="status" class="text-sm text-muted">Connecting live readings…</p>
-    {{else}}<p class="empty-state" role="status">{{.Metrics.Error}}</p>{{end}}
+   <section class="space-y-3" aria-labelledby="metrics-title">
+     <div class="flex flex-wrap items-center justify-between gap-3"><h2 id="metrics-title" class="text-sm font-semibold">Resource readings</h2><span class="conn" data-monitor-state role="status" aria-live="polite">Connecting <span class="skeleton h-3 w-12" data-metric-skeleton aria-hidden="true"></span></span></div>
+     {{if .Metrics.Ready}}
+     <dl class="metric-grid">
+       <div class="metric-card"><dt class="metric-head">{{icon "cpu"}}Container CPU</dt><dd class="metric-value" data-live-metric="cpu">{{.Metrics.CPU}}</dd><progress class="progress" data-level="{{levelClass .Metrics.CPUPercent}}" data-live-progress="cpu_percent" max="100" value="{{.Metrics.CPUPercent}}" aria-label="Container CPU usage"></progress></div>
+       <div class="metric-card"><dt class="metric-head">{{icon "memory-stick"}}Container memory</dt><dd class="metric-value text-lg" data-live-metric="memory">{{.Metrics.Memory}}</dd><span class="metric-sub" data-live-metric="memory_percent">{{.Metrics.MemoryPercent}}</span><progress class="progress" data-level="{{levelClass .Metrics.MemoryPercentValue}}" data-live-progress="memory_percent_value" max="100" value="{{.Metrics.MemoryPercentValue}}" aria-label="Container memory usage"></progress></div>
+       <div class="metric-card"><dt class="metric-head">{{icon "hard-drive"}}Host disk</dt><dd class="metric-value break-words text-base" data-live-metric="host_disk">{{.Metrics.HostDisk}}</dd><progress class="progress" data-level="{{levelClass .Metrics.DiskPercent}}" data-live-progress="disk_percent" max="100" value="{{.Metrics.DiskPercent}}" aria-label="Host disk usage"></progress></div>
+       <div class="metric-card"><dt class="metric-head">{{icon "clock"}}Server uptime</dt><dd class="metric-value" data-live-metric="uptime">{{.Metrics.Uptime}}</dd><span class="metric-sub">Current session</span></div>
+     </dl>
+     {{else}}<p class="empty-state" role="status">{{.Metrics.Error}}</p>{{end}}
   </section>
 
   <section class="space-y-2" aria-labelledby="recent-logs-title">
     <div class="flex items-center justify-between gap-2">
       <h2 id="recent-logs-title" class="text-sm font-semibold">Recent logs</h2>
-      <a href="/logs" class="link">View all logs</a>
+       <a href="/logs" class="btn">{{icon "list"}}<span>View all logs</span></a>
     </div>
     {{template "log-lines" .Logs}}
   </section>

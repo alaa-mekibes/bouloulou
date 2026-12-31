@@ -34,10 +34,10 @@ class DashboardUpdateTests(unittest.TestCase):
         self.artifacts = self.dashboard_root / "assets"
         self.artifacts.mkdir()
         self.f.updater = (fixture.updater
-                          .replace("/opt/bouloulou-dashboard/current", str(self.current))
+                          .replace(str(fixture.root / "dashboard-current"), str(self.current))
                           .replace("/opt/bouloulou-dashboard/releases", str(self.releases))
-                          .replace("/etc/systemd/system/bouloulou-dashboard.service", str(self.web_unit))
-                          .replace("/etc/systemd/system/bouloulou-dashboard-broker.service", str(self.broker_unit)))
+                          .replace(str(fixture.root / "bouloulou-dashboard.service"), str(self.web_unit))
+                          .replace(str(fixture.root / "bouloulou-dashboard-broker.service"), str(self.broker_unit)))
         fixture.commit_release("v1.4.2", "#!/bin/bash\necho old\n")
         self.old_release = self.releases / "old-pair"
         (self.old_release / "broker").mkdir(parents=True)

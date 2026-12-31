@@ -216,12 +216,60 @@
     var closer = event.target.closest ? event.target.closest("[data-dialog-close]") : null;
     if (closer) {
       closeDialog(closer.closest("dialog"));
+      return;
+    }
+    var confirmer = event.target.closest ? event.target.closest("[data-dialog-confirm]") : null;
+    if (confirmer) {
+      var modal = confirmer.closest("dialog");
+      var pending = modal && modal._pending;
+      if (!pending || !pending.form.isConnected) {
+        closeDialog(modal);
+        return;
+      }
+      var field = document.createElement("input");
+      field.type = "hidden";
+      field.name = pending.button.getAttribute("data-confirm-field") || "confirm";
+      field.value = "yes";
+      pending.form.appendChild(field);
+      pending.form._confirmed = true;
+      closeDialog(modal);
+      pending.form.requestSubmit(pending.button);
     }
   });
 
   document.addEventListener("submit", function (event) {
+    var button = event.submitter;
+    var form = event.target;
+    if (!button || !button.hasAttribute("data-confirm-dialog") || form._confirmed) {
+      if (form._confirmed) {
+        form._confirmed = false;
+      }
+      return;
+    }
+    var condition = button.getAttribute("data-confirm-if");
+    if (condition && !(form.querySelector("#" + condition) || {}).value) {
+      return;
+    }
+    var dialog = document.getElementById(button.getAttribute("data-confirm-dialog"));
+    if (!dialog || !form.reportValidity()) {
+      event.preventDefault();
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    var name = form.querySelector('[name="id"], [name="value"], [name="name"]');
+    var detail = dialog.querySelector("[data-confirm-subject]");
+    if (detail) {
+      detail.textContent = name ? name.value : "";
+      detail.hidden = !name;
+    }
+    dialog._pending = { form: form, button: button };
+    openDialog(dialog, button);
+  }, true);
+
+  document.addEventListener("submit", function (event) {
     var form = event.target && event.target.closest ? event.target.closest("[data-busy-form]") : null;
-    if (!form) {
+    if (!form || event.defaultPrevented) {
       return;
     }
     if (form.getAttribute("data-busy") === "1") {
@@ -252,6 +300,59 @@
   });
 
   var liveSource = null;
+  function setConnection(state, text, mode) {
+    state.textContent = text;
+    state.dataset.connection = mode === "connected" ? "online" : (mode === "connecting" ? "connecting" : "offline");
+  }
+  function renderLogLine(line) {
+    var element = document.createElement("span");
+    var level = /\b(ERROR|SEVERE|FATAL)\b/i.test(line) ? "error" :
+      (/\bWARN(?:ING)?\b/i.test(line) ? "warn" :
+        (/\b(DEBUG|TRACE)\b/i.test(line) ? "debug" : "info"));
+    element.className = "log-line log-level-" + level;
+    var time = /^\[[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?\]/.exec(line);
+    if (time) {
+      var stamp = document.createElement("span");
+      stamp.className = "log-time";
+      stamp.textContent = time[0];
+      element.appendChild(stamp);
+      element.appendChild(document.createTextNode(line.slice(time[0].length)));
+    } else {
+      element.textContent = line;
+    }
+    return element;
+  }
+  document.addEventListener("click", function (event) {
+    var control = event.target.closest ? event.target.closest("[data-copy-log], [data-pause-log], [data-autoscroll]") : null;
+    if (!control) {
+      return;
+    }
+    var shell = control.closest("[data-log-shell]");
+    var output = shell && shell.querySelector("[data-log-output]");
+    if (!output) {
+      return;
+    }
+    if (control.hasAttribute("data-copy-log")) {
+      var lines = Array.prototype.map.call(output.querySelectorAll(".log-line"), function (item) { return item.textContent; });
+      if (navigator.clipboard && lines.length) {
+        navigator.clipboard.writeText(lines.join("\n")).then(function () {
+          control.querySelector("span").textContent = "Copied";
+        }, function () {
+          control.querySelector("span").textContent = "Copy failed";
+        });
+      } else {
+        control.querySelector("span").textContent = lines.length ? "Copy unavailable" : "Nothing to copy";
+      }
+    } else if (control.hasAttribute("data-pause-log")) {
+      var paused = control.getAttribute("aria-pressed") !== "true";
+      control.setAttribute("aria-pressed", paused ? "true" : "false");
+      control.querySelector("span").textContent = paused ? "Resume" : "Pause";
+    } else {
+      var auto = control.getAttribute("aria-pressed") !== "true";
+      control.setAttribute("aria-pressed", auto ? "true" : "false");
+      control.textContent = auto ? "Auto-scroll on" : "Auto-scroll off";
+    }
+  });
   function connectLiveLogs() {
     if (liveSource) {
       liveSource.close();
@@ -259,43 +360,55 @@
     }
     var output = document.querySelector("[data-live-log]");
     var state = document.querySelector("[data-live-state]");
+    var empty = document.querySelector("[data-live-empty]");
+    var shell = output && output.closest("[data-log-shell]");
     if (!output || !state || typeof EventSource === "undefined") {
       return;
     }
     var source = new EventSource("/events");
     liveSource = source;
     source.onopen = function () {
-      state.textContent = "Connected. Waiting for new server output.";
+      setConnection(state, "Connected", "connected");
     };
     source.addEventListener("log", function (event) {
       var line;
       try {
         line = JSON.parse(event.data);
       } catch (_) {
-        state.textContent = "Live logs returned invalid data. Reload this page.";
+        setConnection(state, "Invalid data. Reload this page.", "error");
         source.close();
         return;
       }
       if (typeof line !== "string") {
         return;
       }
-      output.textContent += line + "\n";
-      if (output.textContent.length > 65536) {
-        output.textContent = output.textContent.slice(-32768);
+      if (shell && shell.querySelector('[data-pause-log][aria-pressed="true"]')) {
+        return;
       }
-      state.textContent = "Receiving live server output.";
+      output.hidden = false;
+      if (empty) {
+        empty.hidden = true;
+      }
+      output.appendChild(renderLogLine(line));
+      while (output.textContent.length > 65536 && output.firstChild) {
+        output.firstChild.remove();
+      }
+      if (shell && shell.querySelector('[data-autoscroll][aria-pressed="true"]')) {
+        output.scrollTop = output.scrollHeight;
+      }
+      setConnection(state, "Live", "connected");
     });
     source.addEventListener("status", function (event) {
       try {
-        state.textContent = JSON.parse(event.data);
+        setConnection(state, JSON.parse(event.data), "error");
       } catch (_) {
-        state.textContent = "Live logs are unavailable.";
+        setConnection(state, "Live logs unavailable", "error");
       }
       source.close();
     });
     source.onerror = function () {
       if (source.readyState !== EventSource.CLOSED) {
-        state.textContent = "Connection interrupted. Reconnecting…";
+        setConnection(state, "Reconnecting", "connecting");
       }
     };
   }
@@ -306,20 +419,20 @@
       return;
     }
     if (typeof EventSource === "undefined") {
-      state.textContent = "Live readings are not available in this browser. Use Refresh.";
+      setConnection(state, "Use Refresh for readings", "error");
       return;
     }
     var source = new EventSource("/events?topic=metrics");
     liveSource = source;
     source.onopen = function () {
-      state.textContent = "Live readings connected.";
+      setConnection(state, "Live", "connected");
     };
     source.addEventListener("metrics", function (event) {
       var readings;
       try {
         readings = JSON.parse(event.data);
       } catch (_) {
-        state.textContent = "Live readings returned invalid data. Refresh this page.";
+        setConnection(state, "Invalid data. Refresh this page.", "error");
         source.close();
         return;
       }
@@ -329,15 +442,22 @@
           target.textContent = readings[key];
         }
       });
-      state.textContent = "Live readings updated.";
+      ["cpu_percent", "memory_percent_value", "disk_percent"].forEach(function (key) {
+        var target = document.querySelector('[data-live-progress="' + key + '"]');
+        if (target && typeof readings[key] === "number" && Number.isFinite(readings[key])) {
+          target.value = Math.max(0, Math.min(100, readings[key]));
+          target.dataset.level = readings[key] >= 90 ? "full" : (readings[key] >= 75 ? "high" : "ok");
+        }
+      });
+      setConnection(state, "Live", "connected");
     });
     source.addEventListener("status", function () {
-      state.textContent = "Live readings are unavailable. Refresh this page after the server starts.";
+      setConnection(state, "Unavailable. Refresh after server starts.", "error");
       source.close();
     });
     source.onerror = function () {
       if (source.readyState !== EventSource.CLOSED) {
-        state.textContent = "Live readings interrupted. Reconnecting…";
+        setConnection(state, "Reconnecting", "connecting");
       }
     };
   }

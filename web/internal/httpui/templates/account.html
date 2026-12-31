@@ -1,13 +1,13 @@
 {{define "account-page"}}{{template "shell-start" .}}
 <div class="space-y-8">
-  <div class="space-y-1">
-    <h1 class="text-xl font-semibold tracking-tight">Account</h1>
-    <p class="text-sm text-muted">Dashboard preferences and administrator credentials.</p>
-  </div>
+   <div class="page-header"><div class="space-y-1">
+     <h1 class="page-title">Account</h1>
+     <p class="text-sm text-muted">Dashboard preferences and administrator credentials.</p>
+   </div></div>
   {{template "feedback" .}}
   {{template "theme-panel" .}}
   {{template "password-panel" .}}
-  <section id="session-panel" class="space-y-3" aria-labelledby="session-title">
+   <section id="session-panel" class="panel space-y-3" aria-labelledby="session-title">
     <div class="space-y-1">
       <h2 id="session-title" class="text-base font-semibold">Session</h2>
       <p class="text-sm text-muted">Sign out of this browser. The theme preference is kept.</p>
@@ -22,7 +22,7 @@
 {{template "shell-end" .}}{{end}}
 
 {{define "theme-panel"}}
-<section id="theme-panel" class="space-y-3" aria-labelledby="theme-title">
+ <section id="theme-panel" class="panel space-y-3" aria-labelledby="theme-title">
   <div class="space-y-1">
     <h2 id="theme-title" class="text-base font-semibold">Theme</h2>
     <p class="text-sm text-muted">Choose how the dashboard looks in this browser.</p>
@@ -58,7 +58,7 @@
 {{end}}
 
 {{define "password-panel"}}
-<section id="password-panel" class="space-y-3" aria-labelledby="password-title">
+ <section id="password-panel" class="panel space-y-3" aria-labelledby="password-title">
   <div class="space-y-1">
     <h2 id="password-title" class="text-base font-semibold">Password</h2>
     <p class="text-sm text-muted">Changing the password signs out every dashboard session, including this one.</p>
@@ -81,9 +81,10 @@
       <input id="confirm_password" name="confirm_password" type="password" class="input" autocomplete="new-password" required>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <button type="submit" class="btn btn-primary">{{icon "key-round"}}<span>Change password</span></button>
+       <button type="submit" class="btn btn-primary" data-confirm-dialog="dialog-password">{{icon "key-round"}}<span>Change password</span></button>
       <span id="password-loading" class="htmx-indicator text-sm text-muted" role="status">{{icon "loader-circle"}}<span>Changing password…</span></span>
     </div>
-  </form>
+   </form>
+   {{template "confirm-dialog" (confirmView "dialog-password" "Change dashboard password?" "All dashboard sessions will be signed out, including this browser." "Change password" false)}}
 </section>
 {{end}}

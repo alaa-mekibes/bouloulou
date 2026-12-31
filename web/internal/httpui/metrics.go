@@ -4,17 +4,22 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strconv"
+	"strings"
 	"time"
 )
 
 type metricsView struct {
-	Ready         bool
-	Error         string
-	CPU           string
-	Memory        string
-	MemoryPercent string
-	HostDisk      string
-	Uptime        string
+	Ready              bool
+	Error              string
+	CPU                string
+	Memory             string
+	MemoryPercent      string
+	HostDisk           string
+	Uptime             string
+	CPUPercent         float64
+	MemoryPercentValue float64
+	DiskPercent        float64
 }
 
 func (h *Handler) fetchMetrics(parent context.Context, server serverView) metricsView {
@@ -43,11 +48,24 @@ func (h *Handler) fetchMetrics(parent context.Context, server serverView) metric
 		return metricsView{Error: "The server service returned invalid resource readings."}
 	}
 	minutes := int64(uptime) / 60
+	diskPercent := 100 * used / total
 	return metricsView{
 		Ready: true, CPU: cpu, Memory: memory, MemoryPercent: memoryPercent,
-		HostDisk: fmt.Sprintf("%.0f%% (%s of %s)", 100*used/total, formatBytes(used), formatBytes(total)),
-		Uptime: fmt.Sprintf("%dh %dm", minutes/60, minutes%60),
+		HostDisk:   fmt.Sprintf("%.0f%% (%s of %s)", diskPercent, formatBytes(used), formatBytes(total)),
+		Uptime:     fmt.Sprintf("%dh %dm", minutes/60, minutes%60),
+		CPUPercent: parsePercent(cpu), MemoryPercentValue: parsePercent(memoryPercent), DiskPercent: diskPercent,
 	}
+}
+
+func parsePercent(value string) float64 {
+	parsed, err := strconv.ParseFloat(strings.TrimSuffix(strings.TrimSpace(value), "%"), 64)
+	if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed < 0 {
+		return 0
+	}
+	if parsed > 100 {
+		return 100
+	}
+	return parsed
 }
 
 func formatBytes(value float64) string {

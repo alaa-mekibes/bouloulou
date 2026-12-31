@@ -1,8 +1,8 @@
 {{define "logs-page"}}{{template "shell-start" .}}
 <section id="logs-panel" class="space-y-4">
-  <div class="flex flex-wrap items-start justify-between gap-3">
+   <div class="page-header">
     <div class="space-y-1">
-      <h1 class="text-xl font-semibold tracking-tight">Logs</h1>
+       <h1 class="page-title">Logs</h1>
       <p class="text-sm text-muted">Recent output from the Minecraft server. This view is read-only.</p>
     </div>
     <div class="flex items-center gap-2">
@@ -11,10 +11,13 @@
     </div>
   </div>
   {{template "log-lines" .Logs}}
-  <section class="space-y-2" aria-labelledby="live-logs-title">
-    <h2 id="live-logs-title" class="text-sm font-semibold">Live output</h2>
-    <p class="text-sm text-muted" role="status" data-live-state>Connecting to live logs…</p>
-    <pre class="log-viewer" tabindex="0" aria-label="Live Minecraft logs" data-live-log></pre>
-  </section>
+   <section class="space-y-3" aria-labelledby="live-logs-title">
+     <div class="flex flex-wrap items-center justify-between gap-3"><h2 id="live-logs-title" class="text-sm font-semibold">Live output</h2><span class="conn" role="status" aria-live="polite" data-live-state>Connecting</span></div>
+     <div class="log-shell" data-log-shell>
+       <div class="log-toolbar"><span class="log-toolbar-title">{{icon "activity"}}<span>Incoming lines</span></span><div class="flex flex-wrap gap-2"><button type="button" class="btn btn-sm" data-pause-log aria-pressed="false">{{icon "pause"}}<span>Pause</span></button><button type="button" class="btn btn-sm" data-autoscroll aria-pressed="true">Auto-scroll on</button><button type="button" class="btn btn-sm" data-copy-log>{{icon "copy"}}<span>Copy logs</span></button></div></div>
+       <p class="empty-state" data-live-empty role="status">Waiting for new lines from the server.</p>
+       <div class="log-viewer" tabindex="0" aria-label="Live Minecraft logs" data-live-log data-log-output hidden></div>
+     </div>
+   </section>
 </section>
 {{template "shell-end" .}}{{end}}

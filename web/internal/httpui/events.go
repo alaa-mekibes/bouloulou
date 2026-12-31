@@ -62,10 +62,12 @@ func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
 				_ = sendEvent(controller, w, "status", "Live monitoring is unavailable. Reload after the server starts.")
 				return
 			}
-			payload, _ := json.Marshal(map[string]string{
+			payload, _ := json.Marshal(map[string]any{
 				"cpu": metrics.CPU, "memory": metrics.Memory,
 				"memory_percent": metrics.MemoryPercent, "host_disk": metrics.HostDisk,
-				"uptime": metrics.Uptime,
+				"uptime":      metrics.Uptime,
+				"cpu_percent": metrics.CPUPercent, "memory_percent_value": metrics.MemoryPercentValue,
+				"disk_percent": metrics.DiskPercent,
 			})
 			if sendEvent(controller, w, "metrics", string(payload)) != nil {
 				return
@@ -80,7 +82,7 @@ func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		response, err := h.broker.CallV2(ctx, "server.logs_stream", map[string]any{
 			"since": strconv.FormatInt(cursor, 10),
-			"skip": offset,
+			"skip":  offset,
 		})
 		cancel()
 		if r.Context().Err() != nil {

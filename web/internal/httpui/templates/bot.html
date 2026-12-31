@@ -1,9 +1,9 @@
 {{define "bot-page"}}{{template "shell-start" .}}
 <section class="space-y-6">
-  <div class="space-y-1">
-    <h1 class="text-xl font-semibold tracking-tight">Bot</h1>
-    <p class="text-sm text-muted">Telegram bot service, in-game backup permissions and fake-player rules.</p>
-  </div>
+   <div class="page-header"><div class="space-y-1">
+     <h1 class="page-title">Bot</h1>
+     <p class="text-sm text-muted">Telegram bot service, in-game backup permissions and fake-player rules.</p>
+   </div></div>
   {{if .Bot.Notice}}<p class="alert alert-success" role="status">{{.Bot.Notice}}</p>{{end}}
   {{if .Bot.StatusError}}<p class="alert alert-error" role="alert">{{.Bot.StatusError}}</p>
   {{else if not .Bot.Installed}}
@@ -13,17 +13,18 @@
     <p class="text-sm text-muted">Existing Minecraft server controls remain available without the bot.</p>
   </section>
   {{else}}
-  <section aria-labelledby="bot-status-title" class="space-y-3">
+   <section aria-labelledby="bot-status-title" class="panel space-y-3">
     <h2 id="bot-status-title" class="text-sm font-semibold">Service status</h2>
     <p class="text-sm">State: <strong>{{if .Bot.Running}}Running{{else}}Stopped{{end}}</strong></p>
     <form method="post" action="/bot/restart" data-busy-form data-busy-message="Restarting the bot service.">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
       <p class="text-sm text-muted" data-busy-status role="status" aria-live="polite"></p>
-      <button type="submit" class="btn">Restart bot</button>
-    </form>
+       <button type="submit" class="btn" data-confirm-dialog="dialog-restart-bot">Restart bot</button>
+     </form>
+     {{template "confirm-dialog" (confirmView "dialog-restart-bot" "Restart the bot?" "Telegram commands may be briefly unavailable while the service restarts." "Restart bot" false)}}
   </section>
 
-  <section aria-labelledby="bot-settings-title" class="space-y-3">
+   <section aria-labelledby="bot-settings-title" class="panel space-y-3">
     <h2 id="bot-settings-title" class="text-sm font-semibold">Telegram settings</h2>
     {{if .Bot.SettingsError}}<p class="alert alert-error" role="alert">{{.Bot.SettingsError}}</p>
     {{else if .Bot.SettingsReady}}
@@ -34,7 +35,6 @@
         <label for="bot-token" class="block text-sm font-medium">Replace token (optional)</label>
         <input id="bot-token" type="password" name="token" autocomplete="new-password" maxlength="256" class="input w-full" placeholder="Leave blank to keep the current token">
       </div>
-      <label class="block text-sm"><input type="checkbox" name="confirm_token" value="yes"> Confirm replacing the existing bot token</label>
       <div>
         <label for="bot-chat" class="block text-sm font-medium">Chat ID</label>
         <input id="bot-chat" name="chat_id" value="{{.Bot.ChatID}}" inputmode="numeric" maxlength="24" class="input w-full">
@@ -50,12 +50,13 @@
         </select>
       </div>
       <p class="text-sm text-muted">Saving validates the configuration, writes files atomically and then restarts the bot service.</p>
-      <button type="submit" class="btn">Save bot settings</button>
-    </form>
+       <button type="submit" class="btn" data-confirm-dialog="dialog-token" data-confirm-if="bot-token" data-confirm-field="confirm_token">Save bot settings</button>
+     </form>
+     {{template "confirm-dialog" (confirmView "dialog-token" "Replace the Telegram token?" "The existing token will be replaced, and the bot service will restart. Keep the new token private." "Save and restart bot" true)}}
     {{end}}
   </section>
 
-  <section aria-labelledby="bot-permissions-title" class="space-y-3">
+   <section aria-labelledby="bot-permissions-title" class="panel space-y-3">
     <h2 id="bot-permissions-title" class="text-sm font-semibold">In-game !backup permissions</h2>
     {{if .Bot.PermissionsError}}<p class="alert alert-error" role="alert">{{.Bot.PermissionsError}}</p>
     {{else if .Bot.PermissionsReady}}
@@ -80,7 +81,7 @@
     {{end}}
   </section>
 
-  <section aria-labelledby="bot-rules-title" class="space-y-3">
+   <section aria-labelledby="bot-rules-title" class="panel space-y-3">
     <h2 id="bot-rules-title" class="text-sm font-semibold">Fake-player rules</h2>
     {{if .Bot.RulesError}}<p class="alert alert-error" role="alert">{{.Bot.RulesError}}</p>
     {{else if .Bot.RulesReady}}
@@ -95,12 +96,13 @@
             <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
             <input type="hidden" name="kind" value="{{$group.Kind}}">
             <input type="hidden" name="value" value="{{.}}">
-            <button type="submit" class="btn btn-danger">Remove</button>
+             <button type="submit" class="btn btn-danger" data-confirm-dialog="dialog-remove-rule">Remove</button>
           </form>
         </li>
       {{end}}</ul>{{else}}<p class="text-sm text-muted">No rules.</p>{{end}}
     </div>
-    {{end}}
+     {{end}}
+     {{template "confirm-dialog" (confirmView "dialog-remove-rule" "Remove this fake-player rule?" "Names matching this rule will no longer be excluded from real player activity." "Remove rule" true)}}
     <form method="post" action="/bot/fake-players/add" class="space-y-3">
       <input type="hidden" name="csrf_token" value="{{.CSRF}}">
       <div>

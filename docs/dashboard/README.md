@@ -2,7 +2,7 @@
 
 The dashboard adds a browser view of the real Minecraft server state, logs, console, players, backups, Telegram bot controls, and a small allowlist of existing-server settings. It does not replace `bll`. The Telegram bot is optional and has separate credentials. Dashboard controls are unavailable when its restricted broker cannot reach the server.
 
-**Release status:** v1.6.0 includes the optional dashboard through menu 9. Installation still refuses until the tagged release has matching Linux amd64/arm64 binaries and broker bundle artifacts published together with the trusted manifest digest in the release tree. An uncommitted development build is not a released installation. Do not make up a pin or bypass verification to install it.
+**Release status:** v1.6.1 includes the optional dashboard through menu 9. Installation still refuses until the tagged release has matching Linux amd64/arm64 binaries and broker bundle artifacts published together with the trusted manifest digest in the release tree. An uncommitted development build is not a released installation. Do not make up a pin or bypass verification to install it.
 
 ## What is installed
 
