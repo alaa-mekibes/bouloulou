@@ -282,10 +282,24 @@ dashboard_uninstall() {
 dashboard_menu() {
     local choice port confirm
     while true; do
-        echo
-        echo "Bouloulou Dashboard (loopback / SSH tunnel)"
-        echo "1) Status  2) Install  3) Start  4) Stop  5) Restart"
-        echo "6) Change loopback port  7) Reset password  8) Uninstall  0) Back"
+        if [ -t 1 ] && [ -n "${TERM:-}" ]; then
+            clear
+        fi
+        echo "=================================================="
+        echo "            BOULOLOU DASHBOARD"
+        echo "=================================================="
+        dashboard_status
+        echo "=================================================="
+        echo "1) Status"
+        echo "2) Install"
+        echo "3) Start"
+        echo "4) Stop"
+        echo "5) Restart"
+        echo "6) Change loopback port"
+        echo "7) Reset password"
+        echo "8) Uninstall"
+        echo "0) Back"
+        echo "=================================================="
         read -r -p "Choice: " choice || return 0
         case "$choice" in
             0) return 0 ;;
@@ -304,6 +318,9 @@ dashboard_menu() {
                 fi ;;
             *) echo "Unknown choice." >&2 ;;
         esac
+        echo
+        echo "Press [Enter] to return to the Dashboard menu..."
+        read -r || return 0
     done
 }
 

@@ -13,8 +13,16 @@
 /stats_history/
 /docs/superpowers/
 /docs/roadmaps/
+/.github/
+/tests/
+/docs/*
+!/docs/assets/
+!/docs/releases/
+/scripts/preview_broker.py
+/scripts/preview_dashboard.sh
 /.superpowers/
 __pycache__/
 *.pyc
 prepare-test-upload.sh
 design.jpg
+server_web.md
